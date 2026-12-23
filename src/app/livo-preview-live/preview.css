@@ -1,0 +1,351 @@
+/* HATI LIVING — Premium Live & Preview Base Layout */
+.livo-premium-preview {
+  min-height: 100dvh;
+  background: #f5f7fb;
+  color: #142033;
+  box-sizing: border-box;
+}
+.livo-premium-preview *, .livo-premium-preview *::before, .livo-premium-preview *::after {
+  box-sizing: border-box;
+}
+.livo-premium-preview :where(button, input, select) {
+  font: inherit;
+  color: inherit;
+}
+.livo-premium-preview :where(button) {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.livo-premium-preview :where(input) {
+  border: 0;
+  outline: none;
+}
+
+.livo-premium-preview .premium-header {
+  background: linear-gradient(180deg, #142033 0%, #102c51 62%, #eaf1fa 100%);
+  padding: 16px 12px;
+}
+.livo-premium-preview .premium-header > div {
+  margin-inline: auto;
+  max-width: 1200px;
+}
+.livo-premium-preview .premium-brand-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  color: #fff;
+  margin-bottom: 16px;
+}
+.livo-premium-preview .premium-brand-row > button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+}
+.livo-premium-preview .premium-brand-row > button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.livo-premium-preview .premium-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.livo-premium-preview .premium-search-row > div:first-child {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  padding: 0 12px;
+  box-shadow: 0 6px 20px rgba(11, 34, 73, 0.12);
+}
+.livo-premium-preview .premium-search-row input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  background: transparent;
+  font-size: 16px;
+}
+.livo-premium-preview .premium-search-row > button {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(11, 34, 73, 0.1);
+}
+
+.livo-premium-preview > div {
+  margin-inline: auto;
+  max-width: 1200px;
+  padding: 0 12px;
+}
+.livo-premium-preview .premium-categories {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.livo-premium-preview .premium-categories button {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  border-radius: 15px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 4px rgba(11, 34, 73, 0.06);
+  border: 1px solid #e9edf4;
+}
+.livo-premium-preview .premium-categories button[aria-pressed="true"] {
+  background: linear-gradient(145deg, #ff8500, #ffad44);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 5px 15px rgba(255, 121, 0, 0.27);
+}
+.livo-premium-preview .premium-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.livo-premium-preview .premium-filters label {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #e9edf4;
+  box-shadow: 0 1px 3px rgba(11, 34, 73, 0.05);
+}
+.livo-premium-preview .premium-filters label > span:first-child {
+  pointer-events: none;
+  position: absolute;
+  left: 10px;
+  display: flex;
+  color: #142033;
+}
+.livo-premium-preview .premium-filters label > svg {
+  pointer-events: none;
+  position: absolute;
+  right: 8px;
+}
+.livo-premium-preview .premium-filters select {
+  height: 44px;
+  width: 100%;
+  min-width: 0;
+  appearance: none;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  padding: 0 24px 0 32px;
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.livo-premium-preview .premium-summary {
+  margin: 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.livo-premium-preview .premium-summary h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.livo-premium-preview .premium-summary > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  background: #fff0df;
+  padding: 6px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #c44a00;
+}
+.livo-premium-preview section[aria-label="Danh sách phòng"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.livo-premium-preview .premium-room-card {
+  display: flex;
+  flex-direction: column;
+}
+.livo-premium-preview .premium-room-image {
+  position: relative;
+  overflow: hidden;
+}
+.livo-premium-preview .premium-room-image > span:first-of-type {
+  position: absolute;
+  z-index: 2;
+  background: #dcfce7;
+  color: #166534;
+}
+.livo-premium-preview .premium-room-image > button {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+}
+.livo-premium-preview .premium-room-image > button[aria-pressed] {
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+}
+.livo-premium-preview .premium-room-image > button[aria-pressed] > span {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.livo-premium-preview .premium-room-image > button[aria-label="Ảnh trước"] {
+  left: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+}
+.livo-premium-preview .premium-room-image > button[aria-label="Ảnh tiếp"] {
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+}
+.livo-premium-preview .premium-room-image > div[aria-label="Chọn ảnh"] {
+  position: absolute;
+  bottom: 4px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  z-index: 2;
+}
+.livo-premium-preview .premium-room-image > div[aria-label="Chọn ảnh"] button {
+  width: 20px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+.livo-premium-preview .premium-room-image > div[aria-label="Chọn ảnh"] button span {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+}
+.livo-premium-preview .premium-room-image > div[aria-label="Chọn ảnh"] button[aria-pressed="true"] span {
+  background: #ff7900;
+}
+.livo-premium-preview .premium-room-image > span:last-child {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 4px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+}
+.livo-premium-preview .premium-room-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.livo-premium-preview .premium-room-content > div:not(.premium-room-price) {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+}
+.livo-premium-preview .premium-room-content > div > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.livo-premium-preview .premium-room-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.livo-premium-preview .premium-room-price > button {
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+}
+.livo-premium-preview .premium-room-price > button > span {
+  display: grid;
+  place-items: center;
+}
+.livo-premium-preview .premium-bottom-nav {
+  display: grid;
+}
+.livo-premium-preview dialog[open] {
+  border: 0;
+}
+
+@media (min-width: 640px) {
+  .livo-premium-preview .premium-header {
+    padding: 16px 24px;
+  }
+  .livo-premium-preview > div {
+    padding: 0 24px;
+  }
+  .livo-premium-preview .premium-categories {
+    gap: 12px;
+  }
+  .livo-premium-preview .premium-categories button {
+    min-height: 76px;
+    font-size: 14px;
+  }
+  .livo-premium-preview .premium-filters select {
+    font-size: 14px;
+  }
+  .livo-premium-preview .premium-summary h1 {
+    font-size: 20px;
+  }
+  .livo-premium-preview .premium-summary > span {
+    font-size: 12px;
+  }
+  .livo-premium-preview section[aria-label="Danh sách phòng"] {
+    gap: 16px;
+  }
+}
+@media (min-width: 768px) {
+  .livo-premium-preview section[aria-label="Danh sách phòng"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .livo-premium-preview section[aria-label="Danh sách phòng"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

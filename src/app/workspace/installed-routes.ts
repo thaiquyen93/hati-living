@@ -1,0 +1,19 @@
+export const installedRoutes: string[] = [
+  "/livo-preview-live",
+  "/staff/workspace",
+  "/staff/rooms",
+  "/partner",
+  "/rooms/new",
+  "/rooms/premium",
+  "/buildings",
+  "/visits",
+  "/employees/premium",
+  "/finance",
+  "/finance/deposit",
+  "/partner/finance",
+  "/profile",
+  "/notifications",
+  "/news",
+  "/admin/appearance",
+  "/admin/banners"
+];

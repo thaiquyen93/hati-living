@@ -1,0 +1,242 @@
+﻿
+/* LIVO PREMIUM CARD V2 */
+
+.livo-premium-preview .premium-room-card {
+    position: relative;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+
+    background: #FFFFFF;
+    border: 1px solid #E7EBF1;
+    border-radius: 16px;
+
+    box-shadow:
+        0 2px 5px rgba(11,34,73,.035),
+        0 5px 14px rgba(11,34,73,.045);
+
+    transition:
+        box-shadow .25s ease,
+        transform .25s ease;
+}
+
+/* ROOM IMAGE */
+
+.livo-premium-preview .premium-room-image {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: 14px 14px 12px 12px;
+    background: #EDF1F6;
+}
+
+.livo-premium-preview .premium-room-image img {
+    object-fit: cover;
+    transition: transform .4s ease;
+}
+
+/* STATUS */
+
+.livo-premium-preview .premium-room-image > span:first-of-type {
+    top: 8px;
+    left: 8px;
+
+    padding: 5px 8px;
+    border-radius: 999px;
+
+    font-size: 10px;
+    font-weight: 700;
+
+    box-shadow: 0 2px 8px rgba(0,0,0,.06);
+}
+
+/* ROOM INFORMATION */
+
+.livo-premium-preview .premium-room-content {
+    min-width: 0;
+    padding: 9px 10px 8px;
+    gap: 6px;
+}
+
+.livo-premium-preview .premium-room-title {
+    width: 100%;
+
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: -.35px;
+
+    color: #142033;
+
+    text-align: left;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.livo-premium-preview .premium-room-content > div:not(.premium-room-price) {
+    color: #475569;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.livo-premium-preview .premium-room-content > div > svg {
+    flex-shrink: 0;
+    color: #64748B;
+}
+
+/* PRICE */
+
+.livo-premium-preview .premium-room-price {
+    min-width: 0;
+    margin-top: auto;
+    padding-top: 3px;
+    gap: 3px;
+}
+
+.livo-premium-preview .premium-room-price > div {
+    min-width: 0;
+}
+
+.livo-premium-preview .premium-room-price > div > span:first-child {
+    color: #DE5700;
+    font-size: clamp(15px, 4.1vw, 21px);
+    font-weight: 850;
+    line-height: 1.25;
+    letter-spacing: -.6px;
+    overflow-wrap: anywhere;
+}
+
+.livo-premium-preview .premium-room-price > div > span:nth-child(2) {
+    color: #64748B;
+    font-size: 10px;
+    font-weight: 450;
+}
+
+/* DETAIL BUTTON */
+
+.livo-premium-preview .premium-room-price > button {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+}
+
+.livo-premium-preview .premium-room-price > button > span {
+    width: 32px;
+    height: 32px;
+
+    border-radius: 50%;
+    background: #FFEAD6;
+    color: #C44A00;
+}
+
+/* DESKTOP HOVER */
+
+@media (hover: hover) and (pointer: fine) {
+    .livo-premium-preview .premium-room-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 25px rgba(11,34,73,.10);
+    }
+
+    .livo-premium-preview .premium-room-card:hover img {
+        transform: scale(1.025);
+    }
+}
+
+/* SMALL PHONE */
+
+@media (max-width: 359px) {
+
+    .livo-premium-preview .premium-room-content {
+        padding: 8px;
+        gap: 5px;
+    }
+
+    .livo-premium-preview .premium-room-title {
+        font-size: 12px;
+    }
+
+    .livo-premium-preview .premium-room-price > div > span:first-child {
+        font-size: 14px;
+    }
+
+    .livo-premium-preview .premium-room-price > div > span:nth-child(2) {
+        display: block;
+        margin-left: 0;
+    }
+
+    .livo-premium-preview .premium-room-price > button > span {
+        width: 28px;
+        height: 28px;
+    }
+
+    .livo-premium-preview .premium-room-image > span:first-of-type {
+        font-size: 9px;
+        padding: 4px 6px;
+    }
+}
+
+/* TABLET AND DESKTOP */
+
+@media (min-width: 768px) {
+
+    .livo-premium-preview .premium-room-card {
+        border-radius: 18px;
+    }
+
+    .livo-premium-preview .premium-room-content {
+        padding: 13px;
+        gap: 8px;
+    }
+
+    .livo-premium-preview .premium-room-title {
+        font-size: 16px;
+    }
+
+    .livo-premium-preview .premium-room-content > div:not(.premium-room-price) {
+        font-size: 13px;
+    }
+
+    .livo-premium-preview .premium-room-price > div > span:first-child {
+        font-size: 22px;
+    }
+}
+
+/* ACCESSIBILITY */
+
+.livo-premium-preview .premium-room-card button:focus-visible {
+    outline: 2px solid #F28522;
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .livo-premium-preview .premium-room-card,
+    .livo-premium-preview .premium-room-image img {
+        transition: none;
+    }
+
+    .livo-premium-preview .premium-room-card:hover,
+    .livo-premium-preview .premium-room-card:hover img {
+        transform: none;
+    }
+}
+
+/* HATI_CARD_PRICE_CLARITY_V2 */
+.livo-premium-preview .premium-room-price .hati-card-price-stack {
+  flex: 1 1 0%; min-width: 0; display: flex; flex-direction: column; gap: 3px;
+}
+.livo-premium-preview .hati-card-price-before {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-height: 21px;
+}
+.livo-premium-preview .hati-card-price-before del { color: #64748b; font-size: 13px; font-weight: 500; line-height: 1.3; }
+.livo-premium-preview .hati-card-price-percent { color: #166534; background: #dcfce7; border-radius: 5px; padding: 2px 5px; font-size: 12px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.livo-premium-preview .hati-card-price-current { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.livo-premium-preview .hati-card-price-current .hati-card-price-main { color: #d94b00; font-size: clamp(16px, 4.3vw, 24px); font-weight: 850; line-height: 1.2; letter-spacing: -.45px; overflow-wrap: anywhere; }
+.livo-premium-preview .hati-card-price-current .hati-card-price-sale { color: #15803d; }
+.livo-premium-preview .hati-card-price-current small { color: #475569; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.livo-premium-preview .hati-card-price-saving { color: #15803d; font-size: 12px; font-weight: 600; line-height: 1.35; min-height: 17px; overflow-wrap: anywhere; }
+@media (max-width: 359px) {
+  .livo-premium-preview .hati-card-price-before del { font-size: 12px; }
+  .livo-premium-preview .hati-card-price-percent, .livo-premium-preview .hati-card-price-saving { font-size: 11px; }
+}

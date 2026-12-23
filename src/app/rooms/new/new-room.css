@@ -1,0 +1,79 @@
+.nr-page{min-height:100vh;background:#f8fafc;color:#142033;padding:24px 16px 100px;font-family:inherit}.nr-page *{box-sizing:border-box}.nr-container{max-width:920px;margin:auto}.nr-back{display:inline-block;color:#142033;font-weight:650;text-decoration:none;margin-bottom:18px}.nr-hero{padding:28px;border-radius:20px;background:#142033;color:white;margin-bottom:20px}.nr-hero small{color:#f9b578;font-weight:700;letter-spacing:.1em}.nr-hero h1{font-size:clamp(25px,4vw,34px);margin:10px 0}.nr-hero p{margin:0;color:#dce5f4}.nr-page fieldset{min-width:0;border:0;padding:0;margin:0}.nr-section{background:white;border:1px solid #e2e8f0;border-radius:18px;padding:24px;margin:0 0 16px;box-shadow:0 5px 20px #0b224907}.nr-section-title{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px}.nr-section-title>span{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:#fff1e5;color:#a34b06;font-weight:800}.nr-section h2{font-size:18px;margin:0 0 4px;color:#142033}.nr-section p{font-size:13px;color:#64748b;margin:4px 0;line-height:1.6}.nr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.nr-field{display:block;font-size:14px;font-weight:650;min-width:0}.nr-wide{grid-column:1/-1}.nr-required{color:#b45309}.nr-page input:not([type=file]),.nr-page select,.nr-page textarea{display:block;width:100%;margin-top:8px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:white;color:#142033;font:inherit;font-weight:400;font-size:16px;outline:none}.nr-page textarea{resize:vertical}.nr-page input:focus,.nr-page select:focus,.nr-page textarea:focus{border-color:#f28522;box-shadow:0 0 0 3px #f2852225}.nr-media-input{padding:14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;margin:12px 0}.nr-media-input label{font-size:14px;font-weight:650}.nr-media-input input{display:block;max-width:100%;margin-top:10px;font:inherit}.nr-previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:12px}.nr-previews img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px}.nr-video video{width:100%;max-height:360px;background:#111827;border-radius:10px}.nr-remove{border:0;background:#fff1f2;color:#be123c;padding:8px 12px;border-radius:8px;margin-top:6px;cursor:pointer;font:inherit;font-size:13px}.nr-actions{display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap}.nr-primary,.nr-secondary{font:inherit;font-weight:700;padding:13px 20px;border-radius:10px;border:1px solid #142033;cursor:pointer;text-decoration:none;text-align:center}.nr-primary{background:#142033;color:white}.nr-secondary{background:white;color:#142033}.nr-page button:disabled{opacity:.6;cursor:wait}.nr-error{padding:14px;background:#fff1f2;color:#9f1239;border-radius:10px;overflow-wrap:anywhere}.nr-success{ text-align:center}.nr-success h2{color:#15803d}.nr-success button{margin:12px 6px 0}.nr-page :focus-visible{outline:2px solid #f28522;outline-offset:3px}@media(max-width:600px){.nr-page{padding:16px 12px 90px}.nr-section{padding:16px}.nr-hero{padding:22px}.nr-grid{grid-template-columns:1fr}.nr-actions .nr-primary{flex:1}.nr-actions .nr-secondary{flex:0 0 auto}}
+
+/* LIVO COMMISSION UI */
+
+.nr-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.nr-choice {
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  background: #F8FAFC;
+  color: #142033;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s ease;
+}
+
+.nr-choice:hover {
+  border-color: #F28522;
+  background: #FFF7ED;
+}
+
+.nr-choice.active {
+  background: #FFF0E2;
+  border-color: #F28522;
+  color: #C2410C;
+  box-shadow: 0 0 0 1px #F28522;
+}
+
+.nr-commission-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+}
+
+.nr-commission-preview span {
+  color: #64748B;
+  font-size: 13px;
+}
+
+.nr-commission-preview strong {
+  color: #F28522;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.nr-commission-preview small {
+  color: #64748B;
+  font-size: 12px;
+}
+
+.nr-wide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 480px) {
+  .nr-choice {
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .nr-commission-preview strong {
+    font-size: 24px;
+  }
+}
+

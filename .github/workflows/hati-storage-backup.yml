@@ -1,0 +1,79 @@
+# HATI Storage backup — weekly read-only copy of every Supabase Storage bucket (room photos, documents, ~461 MB),
+# complementing hati-db-backup.yml (which only keeps storage.objects metadata). Every file is checked against a
+# SHA-256 manifest, then the archive is encrypted (AES-256, same passphrase as the DB backup).
+# Destination: if RCLONE_CONFIG + HATI_STORAGE_BACKUP_REMOTE are set, the archive is copied there (e.g. Cloudflare R2
+# or Google Drive, keeps history); otherwise it is kept as a short-lived GitHub artifact (private repos on the free
+# plan have only 500 MB of artifact storage, so the artifact is kept 3 days only).
+# Secrets: HATI_BACKUP_SUPABASE_URL, HATI_BACKUP_SUPABASE_KEY, HATI_BACKUP_PASSPHRASE (required; while missing the
+# run is skipped, no failure); RCLONE_CONFIG, HATI_STORAGE_BACKUP_REMOTE (optional). Setup: .github/BACKUP.md.
+name: HATI Storage backup
+on:
+  schedule:
+    - cron: '47 20 * * 6'   # Sunday 03:47 Vietnam time (schedules run from the default branch only)
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hati-storage-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: ${{ secrets.HATI_BACKUP_SUPABASE_URL }}
+      SUPABASE_KEY: ${{ secrets.HATI_BACKUP_SUPABASE_KEY }}
+      PASSPHRASE: ${{ secrets.HATI_BACKUP_PASSPHRASE }}
+      RCLONE_CONFIG_DATA: ${{ secrets.RCLONE_CONFIG }}
+      REMOTE: ${{ secrets.HATI_STORAGE_BACKUP_REMOTE }}
+      NAME: hati-storage-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_KEY" ] && [ -n "$PASSPHRASE" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::HATI_BACKUP_SUPABASE_URL / HATI_BACKUP_SUPABASE_KEY / HATI_BACKUP_PASSPHRASE not set: storage backup skipped (see .github/BACKUP.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$RCLONE_CONFIG_DATA" ] && [ -n "$REMOTE" ]; then echo "remote=true" >> "$GITHUB_OUTPUT"; else echo "remote=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: 22
+      - name: Download all buckets
+        if: steps.cfg.outputs.ready == 'true'
+        run: node .github/scripts/storage-backup.mjs backup/storage
+      - name: Verify files against the manifest, archive, encrypt
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          cd backup/storage
+          tail -n +2 MANIFEST.tsv | awk -F'\t' '{print $4 "  " $1 "/" $2}' | sha256sum --quiet -c -
+          echo "Verified $(($(wc -l < MANIFEST.tsv) - 1)) files"
+          cd ..
+          tar -czf - storage | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 -o "$NAME.tar.gz.gpg" 3<<<"$PASSPHRASE"
+          rm -rf storage
+          ls -lh "$NAME.tar.gz.gpg"
+      - name: Copy to remote storage (rclone)
+        if: steps.cfg.outputs.ready == 'true' && steps.cfg.outputs.remote == 'true'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://rclone.org/install.sh | sudo bash >/dev/null
+          mkdir -p ~/.config/rclone
+          printf '%s\n' "$RCLONE_CONFIG_DATA" > ~/.config/rclone/rclone.conf
+          rclone copy "backup/$NAME.tar.gz.gpg" "$REMOTE" --stats-one-line
+          rclone lsl "$REMOTE" | tail -5
+      - name: Keep as GitHub artifact (no remote configured)
+        if: steps.cfg.outputs.ready == 'true' && steps.cfg.outputs.remote != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: backup/${{ env.NAME }}.tar.gz.gpg
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error

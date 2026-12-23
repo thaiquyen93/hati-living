@@ -1,0 +1,71 @@
+/* HATI room gallery — shared by the management page, the Saler screens and the CTV portal. Every rule is nested under
+   .root so that a page's own button/img rules (e.g. the Saler workspace) do not leak in. */
+/* One minmax(0, …) column: the strip of thumbnails must never widen the page it is placed in. */
+.root { --accent: var(--hati-orange, #b54b00); --navy: var(--hati-navy, #142033); --line: var(--hati-border, #e2e8f0); display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.root *, .root *::before, .root *::after { box-sizing: border-box; }
+.root button { font: inherit; touch-action: manipulation; }
+.root .frame { position: relative; overflow: hidden; border-radius: 14px; background: #0b1424; color: #fff; }
+.root[data-fit="contain"] .frame { background: #edf1f6; }
+.root .track { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; aspect-ratio: 4 / 3; max-height: 520px; width: 100%; }
+.root .track::-webkit-scrollbar, .root .viewerTrack::-webkit-scrollbar { display: none; }
+.root .slide, .root .videoSlide, .root .viewerSlide { position: relative; flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; }
+.root .open { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; padding: 0; background: transparent; color: inherit; cursor: zoom-in; }
+.root .open:disabled { cursor: default; }
+.root .open:active { transform: none; }
+.root .slide img { object-fit: cover; }
+.root[data-fit="contain"] .slide img { object-fit: contain; }
+.root .wait { position: absolute; inset: 0; background: linear-gradient(100deg, #dfe6ee 40%, #f1f5f9 50%, #dfe6ee 60%) 0 0 / 220% 100%; animation: hatiGalleryWait 1.3s linear infinite; }
+.root[data-fit="cover"] .slide .wait, .root .viewer .wait { background-image: linear-gradient(100deg, #1a2740 40%, #26364d 50%, #1a2740 60%); }
+@keyframes hatiGalleryWait { to { background-position: -220% 0; } }
+.root .broken { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 16px 16px 64px; font-size: 13px; text-align: center; color: #cbd5e1; }
+.root[data-fit="contain"] .slide .broken { color: #64748b; }
+.root .reload { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); min-height: 40px; padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: var(--navy); font-size: 13px; font-weight: 700; cursor: pointer; }
+.root .videoSlide { display: grid; place-items: center; background: #000; }
+.root .videoSlide video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.root .play { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-content: center; justify-items: center; gap: 10px; border: 0; border-radius: 0; padding: 0; background: #0b1424; color: #fff; font-weight: 750; cursor: pointer; }
+.root .play b { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--accent); font-size: 22px; }
+.root .count { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: #0b1424cc; color: #fff; font-size: 12px; font-weight: 750; pointer-events: none; }
+.root[data-fit="contain"] .count { top: 10px; right: 10px; bottom: auto; }
+.root .cover { position: absolute; top: 10px; left: 10px; padding: 5px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 750; pointer-events: none; }
+.root .nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; display: none; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; padding: 0; background: #ffffffe6; color: var(--navy); box-shadow: 0 4px 14px #0003; cursor: pointer; }
+.root .nav:active { transform: translateY(-50%) scale(.96); }
+.root[data-fit="contain"] .frame .nav { display: grid; }
+.root .prev { left: 10px; }
+.root .next { right: 10px; }
+.root .empty { aspect-ratio: 4 / 3; max-height: 420px; width: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 16px; color: #cbd5e1; font-size: 14px; text-align: center; }
+.root[data-fit="contain"] .empty { color: #64748b; }
+
+.root .thumbs { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 4px; scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.root .thumb { position: relative; flex: 0 0 76px; width: 76px; height: 57px; display: grid; place-items: center; overflow: hidden; border: 2px solid transparent; border-radius: 10px; padding: 0; background: #e2e8f0; color: #64748b; cursor: pointer; }
+.root .thumb img { object-fit: cover; }
+.root .thumb[aria-current="true"] { border-color: var(--accent); }
+.root .thumbVideo { background: var(--navy); color: #fff; font-size: 11px; font-weight: 800; }
+
+/* Full screen */
+.root .viewer { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; color: #fff; overflow: hidden; }
+.root .viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.root .viewer::backdrop { background: #000; }
+.root .viewerHead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+.root .viewerHead span { font-size: 14px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.root .viewerHead strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: #cbd5e1; }
+.root .viewerHead button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; padding: 0; background: #ffffff1f; color: #fff; cursor: pointer; }
+.root .viewerBody { position: relative; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
+.root .viewerTrack { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.root .viewerSlide img { object-fit: contain; }
+
+.root :is(button):focus-visible { outline: 3px solid #f28522; outline-offset: 2px; }
+.root .open:focus-visible, .root .thumb:focus-visible { outline-offset: -3px; }
+
+/* CTV portal: edge to edge on phones, thumbnails joined to the frame on wider screens. */
+.root[data-bleed] .frame { margin: 0 -14px; border-radius: 0; }
+.root[data-bleed] .thumbs { gap: 6px; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--line); }
+.root[data-bleed] .thumb { flex-basis: 64px; width: 64px; height: 48px; border-radius: 8px; }
+@media (min-width: 560px) {
+  .root[data-bleed] .frame { margin: 0; border-radius: 16px; }
+  .root[data-bleed] .frame:has(+ .thumbs) { border-radius: 16px 16px 0 0; }
+  .root[data-bleed] .thumbs { border: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+}
+@media (min-width: 760px), (hover: hover) and (pointer: fine) {
+  .root .nav { display: grid; }
+}
+@media (prefers-reduced-motion: reduce) { .root .wait { animation: none; } }

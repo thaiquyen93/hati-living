@@ -1,0 +1,12 @@
+export const RECENT_KEY: string;
+export const RECENT_MAX: number;
+export const DESIGN_LABEL: Readonly<Record<string, string>>;
+export type RecentBuilding = { id: string; name: string; place: string };
+export function pushRecent(list: unknown, entry?: RecentBuilding | null, max?: number): RecentBuilding[];
+export function suggestUnit(rooms: readonly { floor: number | null; unit: string | null }[], floor: number | null): string;
+export function unitClashes<R extends { floor: number | null; unit: string | null }>(rooms: readonly R[], floor: number | null, unit: string): R[];
+export function tileState(room: { status: string | null; approval?: string | null }, manage: boolean): 'open' | 'pending' | 'closed';
+export function copyFrom(room: { price: number | null; area: number | null; design: string | null; floor: number | null }): { price: string; area: string; design: string; floor: string };
+export function unitKey(unit: unknown): string;
+export function planFloor(rooms: readonly { floor: number | null; unit: string | null }[], floor: number | null, count: number, prefix?: string): string[];
+export function batchClashes(rows: readonly { floor: number | null; unit: string | null }[]): Set<number>;

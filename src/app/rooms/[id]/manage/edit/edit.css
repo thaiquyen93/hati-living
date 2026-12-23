@@ -1,0 +1,188 @@
+﻿.re-heading {
+  background: #142033;
+  color: #FFFFFF;
+  padding: 25px;
+  border-radius: 20px;
+  margin-bottom: 20px;
+}
+
+.re-heading span {
+  color: #F28522;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.re-heading h1 {
+  margin: 10px 0;
+  font-size: clamp(24px,4vw,32px);
+}
+
+.re-heading p {
+  margin: 0;
+  color: #CBD5E1;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.re-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.re-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 18px;
+}
+
+.re-wide {
+  grid-column: 1/-1;
+}
+
+.re-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.re-field > span {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.re-field input,
+.re-field select,
+.re-field textarea {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #E2E8F0;
+  border-radius: 11px;
+  padding: 12px 14px;
+  background: #FFFFFF;
+  color: #142033;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.re-field textarea {
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.re-field input:focus,
+.re-field select:focus,
+.re-field textarea:focus {
+  border-color: #F28522;
+  box-shadow: 0 0 0 3px rgba(242,133,34,.12);
+}
+
+.re-price {
+  color: #C2410C;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.re-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+}
+
+.re-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #E2E8F0;
+  padding: 15px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.re-status.selected {
+  border-color: #142033;
+  background: #F1F5F9;
+}
+
+.re-status input {
+  accent-color: #142033;
+}
+
+.re-status.available {
+  color: #15803D;
+}
+
+.re-status.reserved {
+  color: #B45309;
+}
+
+.re-status.rented {
+  color: #1D4ED8;
+}
+
+.re-status.maintenance {
+  color: #64748B;
+}
+
+.re-date {
+  margin-top: 20px;
+}
+
+.re-error {
+  color: #B91C1C;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  padding: 14px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+  font-size: 13px;
+}
+
+.re-actions {
+  display: flex;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.re-actions .rm-primary {
+  flex: 2;
+  min-height: 48px;
+}
+
+.re-actions .rm-secondary {
+  flex: 1;
+}
+
+.re-actions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+@media (max-width:600px) {
+  .re-grid {
+    gap: 14px;
+  }
+
+  .re-heading {
+    padding: 20px;
+  }
+
+  .re-status {
+    padding: 12px 10px;
+    font-size: 12px;
+  }
+
+  .re-field input,
+  .re-field select,
+  .re-field textarea {
+    font-size: 16px;
+  }
+}

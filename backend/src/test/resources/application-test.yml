@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:hatitest;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;INIT=CREATE SCHEMA IF NOT EXISTS hati\;CREATE SCHEMA IF NOT EXISTS hati_ops
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        default_schema: hati
+  flyway:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-only-hati-3nf-secret-key-at-least-32-bytes-long-12345
+    cookie-name: hati_session
+    expiration-seconds: 3600
+    secure-cookie: false
+  storage:
+    mode: local
+    local-dir: ${java.io.tmpdir}/hati-test-media
+  telegram:
+    enabled: false

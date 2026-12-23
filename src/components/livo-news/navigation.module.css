@@ -1,0 +1,155 @@
+aside button.trigger {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  font-size: 13px;
+  min-height: 44px;
+  background: #183b64;
+  border: 1px solid #547093;
+}
+.trigger kbd {
+  margin-left: auto;
+  color: #cbdbee;
+}
+aside button.trigger:hover {
+  background: #29496b;
+}
+.dock {
+  display: none;
+}
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 24px), 520px);
+  max-width: 100%;
+  padding: 0;
+  margin: auto;
+  background: white;
+  color: #142033;
+  border: none;
+  border-radius: 18px;
+  box-shadow: 0 20px 60px #0b22493b;
+}
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(620px, 82dvh);
+}
+.dialog::backdrop {
+  background: #071c3f94;
+}
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #dce3ec;
+}
+.bar input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  font-size: 16px;
+  padding: 10px 6px;
+}
+.bar button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  color: #142033;
+  background: #f0f4fa;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 12px;
+  scrollbar-width: thin;
+}
+.results p {
+  color: #52637a;
+  font-size: 13px;
+  padding: 10px;
+  margin: 0;
+}
+.results a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px;
+  min-height: 48px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.results small {
+  color: #52637a;
+  font-weight: 400;
+}
+.results a:hover,
+.results a:focus-visible {
+  background: #f1f5fb;
+}
+.dialog :focus-visible,
+.dock :focus-visible {
+  outline: 2px solid #24569a;
+  outline-offset: -2px;
+}
+@media (max-width: 1023px) {
+  main:has(> .dock) {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  main:has(> .dock) :focus {
+    scroll-margin-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+  nav.dock {
+    position: fixed;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    padding: 5px max(4px, env(safe-area-inset-right))
+      calc(5px + env(safe-area-inset-bottom))
+      max(4px, env(safe-area-inset-left));
+    background: #fff;
+    border-top: 1px solid #dce3ec;
+    box-shadow: 0 -5px 22px #071c3f0d;
+  }
+  nav.dock a,
+  nav.dock button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    min-height: 52px;
+    padding: 2px 0;
+    gap: 5px;
+    font-size: clamp(10px, 2.65vw, 13px);
+    font-weight: 600;
+    line-height: 1.25;
+    color: #142033;
+    border: none;
+    background: none;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  nav.dock button {
+    background: #142033;
+    color: white;
+  }
+  nav.dock button svg {
+    color: #f28522;
+  }
+}

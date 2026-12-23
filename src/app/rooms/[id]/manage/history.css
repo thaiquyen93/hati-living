@@ -1,0 +1,288 @@
+﻿/* LIVO HISTORY V2 */
+
+.rh-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  gap:12px;
+  margin-bottom:20px;
+}
+
+.rh-heading h2 {
+  margin:0 0 8px;
+}
+
+.rh-heading p {
+  color:#64748B;
+  font-size:13px;
+  line-height:1.6;
+  margin:0;
+}
+
+.rh-filters {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+  background:#f5f7fa;
+  border:1px solid #E2E8F0;
+  border-radius:14px;
+  padding:16px;
+}
+
+.rh-filters label {
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  min-width:0;
+}
+
+.rh-filters label span {
+  color:#475569;
+  font-size:12px;
+  font-weight:700;
+}
+
+.rh-filters select,
+.rh-filters input {
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  padding:10px 12px;
+  border:1px solid #E2E8F0;
+  border-radius:9px;
+  background:#FFFFFF;
+  color:#142033;
+  font-family:inherit;
+  font-size:14px;
+}
+
+.rh-filters select:focus,
+.rh-filters input:focus {
+  outline:2px solid #F28522;
+  outline-offset:1px;
+}
+
+.rh-summary {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:22px 0 16px;
+  font-size:13px;
+}
+
+.rh-summary span {
+  font-size:11px;
+  color:#64748B;
+}
+
+.rh-list {
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+.rh-event {
+  border:1px solid #E2E8F0;
+  background:#FFFFFF;
+  border-radius:15px;
+  padding:17px;
+}
+
+.rh-event-header {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.rh-icon {
+  width:44px;
+  height:44px;
+  border-radius:12px;
+  background:#FFF0E2;
+  color:#F28522;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  flex-shrink:0;
+}
+
+.rh-icon.verified {
+  background:#DCFCE7;
+  color:#15803D;
+}
+
+.rh-event-title {
+  min-width:0;
+}
+
+.rh-event h3 {
+  color:#142033;
+  font-size:14px;
+  font-weight:800;
+  margin:0 0 6px;
+  overflow-wrap:anywhere;
+}
+
+.rh-event time {
+  color:#64748B;
+  font-size:12px;
+}
+
+.rh-actor {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin:15px 0;
+  color:#475569;
+  font-size:12px;
+  overflow-wrap:anywhere;
+}
+
+.rh-actor svg {
+  flex-shrink:0;
+}
+
+.rh-changes {
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.rh-change {
+  background:#F8FAFC;
+  border:1px solid #EDF0F4;
+  border-radius:11px;
+  padding:12px;
+}
+
+.rh-change-label {
+  font-weight:700;
+  color:#475569;
+  font-size:12px;
+  margin-bottom:9px;
+}
+
+.rh-compare {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+}
+
+.rh-compare svg {
+  color:#94A3B8;
+}
+
+.rh-before,
+.rh-after {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  min-width:0;
+}
+
+.rh-before small,
+.rh-after small {
+  color:#64748B;
+  font-size:10px;
+}
+
+.rh-before span,
+.rh-after span {
+  font-size:13px;
+  font-weight:600;
+  line-height:1.6;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.rh-before span {
+  color:#64748B;
+}
+
+.rh-after span {
+  color:#15803D;
+}
+
+.rh-reason {
+  padding:12px 0 0;
+  margin-top:12px;
+  border-top:1px solid #F1F5F9;
+}
+
+.rh-reason small {
+  color:#64748B;
+  font-size:11px;
+}
+
+.rh-reason p {
+  color:#334155;
+  margin:7px 0 0;
+  font-size:13px;
+  line-height:1.65;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+}
+
+.rh-empty {
+  padding:32px 15px;
+  color:#64748B;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-align:center;
+  gap:8px;
+  background:#F8FAFC;
+  border-radius:12px;
+  font-size:13px;
+}
+
+.rh-error {
+  border:1px solid #FECACA;
+  background:#FEF2F2;
+  color:#B91C1C;
+  padding:14px;
+  border-radius:10px;
+  font-size:13px;
+}
+
+.rh-pagination {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-top:20px;
+}
+
+.rh-pagination span {
+  font-size:12px;
+  color:#475569;
+}
+
+.rh-pagination button:disabled {
+  opacity:.4;
+  cursor:not-allowed;
+}
+
+@media(max-width:600px) {
+  .rh-filters {
+    padding:12px;
+    gap:10px;
+  }
+
+  .rh-event {
+    padding:13px;
+  }
+
+  .rh-filters input,
+  .rh-filters select {
+    font-size:16px;
+  }
+
+  .rh-pagination button {
+    padding:10px;
+    font-size:12px;
+  }
+}

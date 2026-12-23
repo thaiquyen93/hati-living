@@ -1,0 +1,20 @@
+a.visit[href] {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ae4300;
+  color: white;
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-decoration: none;
+}
+a.visit:hover { background: #913800; }
+a.visit:focus-visible { outline: 3px solid #142033; outline-offset: 3px; }

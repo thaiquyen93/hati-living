@@ -1,0 +1,59 @@
+/* LIVO system theme V3. Only background paint; no overlays, layout or hit testing. */
+[data-livo-system-season="christmas"],.livo-system-preview[data-preview-season="christmas"]{--ls-base:#f4f7fc;--ls-wash:#e5edf9;--ls-top:url('/livo-seasons/christmas-top.svg');--ls-bottom:url('/livo-seasons/christmas-bottom.svg')}
+[data-livo-system-season="newyear"],.livo-system-preview[data-preview-season="newyear"]{--ls-base:#f6f6fc;--ls-wash:#e9ecfa;--ls-top:url('/livo-seasons/newyear.svg');--ls-bottom:none}
+[data-livo-system-season="tet"],.livo-system-preview[data-preview-season="tet"]{--ls-base:#fff9f3;--ls-wash:#fff0e3;--ls-top:url('/livo-seasons/tet.svg');--ls-bottom:none}
+html[data-livo-system-strength="soft"],.livo-system-preview[data-preview-strength="soft"]{--ls-veil:rgba(255,255,255,.24)}
+html[data-livo-system-strength="normal"],.livo-system-preview[data-preview-strength="normal"]{--ls-veil:rgba(255,255,255,.03)}
+/* CSS paints behind content, including loading before access is resolved. The important
+   declaration deliberately beats existing opaque route backgrounds, not card styles. */
+html[data-livo-system-season]:not([data-livo-system-season="none"]),
+html[data-livo-system-season]:not([data-livo-system-season="none"]) body,
+html[data-livo-system-season]:not([data-livo-system-season="none"]) body > main,
+html[data-livo-system-season]:not([data-livo-system-season="none"]) body > :is(.livo-crm,.livo-f34,.livo-wf,.livo-t32,.livo-a33),
+html[data-livo-system-season]:not([data-livo-system-season="none"]) :is(main.livo47-loading,main.livo-season-loading,main.livo-season-staff,main.livo-live-v2,main.livo-login-page),
+.livo-system-preview:not([data-preview-season="none"]){
+ background:linear-gradient(var(--ls-veil,rgba(255,255,255,.24)),var(--ls-veil,rgba(255,255,255,.24))),var(--ls-top) right top / min(24vw,300px) auto no-repeat,var(--ls-bottom) center bottom / 100% auto no-repeat,linear-gradient(145deg,var(--ls-base),var(--ls-wash)) !important;
+}
+/* Keep login card and dark brand panel unchanged; the form-side is only its outer canvas. */
+html[data-livo-system-season]:not([data-livo-system-season="none"]) .livo-login-form-side{background-color:transparent!important}
+/* Restore original V2 legacy loading/staff paint when system theme is off, even if stale markup remains. */
+html[data-livo-system-season="none"] .livo-season-loading{background:linear-gradient(145deg,#fff,#f1f5fa)!important}
+html[data-livo-system-season="none"] .livo-season-staff{background:#f8f9fc!important}
+@media(max-width:600px){
+ html[data-livo-system-season="christmas"]{--ls-bottom:url('/livo-seasons/christmas-mobile.svg')}
+ html[data-livo-system-season]:not([data-livo-system-season="none"]) body > main,
+ html[data-livo-system-season]:not([data-livo-system-season="none"]) :is(main.livo47-loading,main.livo-season-loading,main.livo-season-staff,main.livo-live-v2,main.livo-login-page){background-size:auto,145px auto,100% auto,auto!important}
+}
+.livo-system-preview.is-mobile[data-preview-season="christmas"]{--ls-bottom:url('/livo-seasons/christmas-mobile.svg')}
+.livo-system-preview.is-mobile:not([data-preview-season="none"]){background-size:auto,125px auto,100% auto,auto!important}
+@media(forced-colors:active){html[data-livo-system-season]:not([data-livo-system-season="none"]) body > main,html[data-livo-system-season]:not([data-livo-system-season="none"]) body,.livo-system-preview{background:Canvas!important}}
+
+/* LIVO Christmas visibility fix */
+html[data-livo-system-season="christmas"] body,
+html[data-livo-system-season="christmas"] body > main,
+html[data-livo-system-season="christmas"] :is(.livo47-loading,.livo-live-v2,.livo-season-staff,.livo-season-loading) {
+    background-color: #eaf0fa !important;
+    background-image:
+        url("/livo-seasons/christmas-top.svg"),
+        url("/livo-seasons/christmas-bottom.svg"),
+        linear-gradient(145deg,#fafcff,#e5edf9) !important;
+    background-repeat: no-repeat !important;
+    background-position: right top, center bottom, center !important;
+    background-size: 300px auto, 100% auto, cover !important;
+}
+
+html[data-livo-system-season="christmas"] .livo-live-v2 {
+    background-position: right 110px, center bottom, center !important;
+}
+
+@media (max-width: 600px) {
+    html[data-livo-system-season="christmas"] body,
+    html[data-livo-system-season="christmas"] main {
+        background-image:
+            url("/livo-seasons/christmas-top.svg"),
+            url("/livo-seasons/christmas-mobile.svg"),
+            linear-gradient(145deg,#fafcff,#e5edf9) !important;
+        background-size: 160px auto, 100% auto, cover !important;
+    }
+}
+

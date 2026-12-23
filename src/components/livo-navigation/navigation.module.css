@@ -1,0 +1,81 @@
+/* HATI UI — thanh điều hướng chung (một kiểu cho mọi màn hình). */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  background: rgba(245, 247, 250, 0.86);
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  backdrop-filter: saturate(160%) blur(12px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.inner {
+  max-width: 1320px;
+  margin: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 13px;
+  color: #142033;
+  background: #fff;
+  border: 1px solid #e3e8ef;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+/* Nút Quay lại dùng chuẩn .hati-back-standard (globals.css); chỉ giữ khoảng cách ở đây. */
+.back { margin: 0; }
+
+.button:hover {
+  background: #fffaf5;
+  border-color: #e9c8aa;
+  color: #b54b00;
+}
+
+.button:active {
+  background: #fff1e4;
+}
+
+.button:focus-visible {
+  outline: 2px solid #b54b00;
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .bar {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .button {
+    gap: 5px;
+    padding: 0 10px;
+    border-radius: 10px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+}

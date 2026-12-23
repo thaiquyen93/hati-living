@@ -1,0 +1,59 @@
+# HATI DB backup — free, works with Supabase Free. Daily logical dump of Production with the read-only role
+# hati_backup, restored into a fresh local Supabase stack on the runner (independent of Production) and checked
+# table by table (exact row counts), then encrypted (AES-256, passphrase secret) and kept 14 days as an artifact.
+# Every run is reported to Production (hati_ops.backup_report); the DB watchdog raises the 'backup' incident when
+# the last run failed or none succeeded for 26 h. Setup and restore: ops/backup/RESTORE.md.
+# Secrets: HATI_BACKUP_DB_URL, HATI_BACKUP_PASSPHRASE — while either is missing the run is skipped (no failure).
+name: HATI DB backup
+on:
+  schedule:
+    - cron: '23 19 * * *'   # 02:23 Vietnam time (schedules run from the default branch only)
+  workflow_dispatch:
+  push:
+    branches: ['ops/hati-db-backup']   # test runs before the workflow is on the default branch
+permissions:
+  contents: read
+concurrency:
+  group: hati-db-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      DB_URL: ${{ secrets.HATI_BACKUP_DB_URL }}
+      PASSPHRASE: ${{ secrets.HATI_BACKUP_PASSPHRASE }}
+      RUN_ID: gh-${{ github.run_id }}-${{ github.run_attempt }}
+      ARTIFACT: hati-db-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check configuration
+        id: cfg
+        run: |
+          if [ -n "$DB_URL" ] && [ -n "$PASSPHRASE" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::HATI_BACKUP_DB_URL / HATI_BACKUP_PASSPHRASE not set: backup skipped (see ops/backup/RESTORE.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ready == 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          version: latest
+      - name: Dump, restore into a fresh local Supabase, verify, encrypt
+        id: run
+        if: steps.cfg.outputs.ready == 'true'
+        run: bash ops/backup/run.sh
+      - name: Upload encrypted backup
+        id: upload
+        if: steps.cfg.outputs.ready == 'true' && steps.run.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: backup/hati-db.tar.gz.gpg
+          retention-days: 14
+          if-no-files-found: error
+      - name: Report to the Production watchdog
+        if: always() && steps.cfg.outputs.ready == 'true'
+        run: bash ops/backup/report.sh "${{ steps.upload.outcome }}"

@@ -1,0 +1,78 @@
+/* =========================================================================
+   HATI UI — lớp đồng nhất giao diện toàn hệ thống.
+   Nạp sau globals.css. Chỉ chỉnh trình bày (font, màu, điều khiển, focus,
+   cảm ứng); không đổi bố cục nghiệp vụ. Quy tắc mặc định dùng :where() để
+   style riêng của từng màn hình vẫn được ưu tiên.
+   ========================================================================= */
+:root {
+  --hati-navy: #142033;
+  --hati-navy-soft: #26364d;
+  --hati-orange: #b54b00;
+  --hati-orange-hover: #963c00;
+  --hati-orange-soft: #fff4e8;
+  --hati-bg: #f5f7fa;
+  --hati-card: #fff;
+  --hati-border: #e2e8f0;
+  --hati-text: #142033;
+  --hati-muted: #64748b;
+  --hati-radius: 12px;
+  --hati-radius-lg: 16px;
+  --hati-control-h: 44px;
+  --hati-focus-ring: 0 0 0 3px rgba(181, 75, 0, 0.22);
+  --hati-font: var(--font-inter), "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  /* Cùng giá trị với bộ màu LIVO cũ để mọi màn hình dùng một bảng màu. */
+  --livo-orange: var(--hati-orange);
+  --livo-orange-hover: var(--hati-orange-hover);
+  --livo-navy: var(--hati-navy);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Một font duy nhất: Be Vietnam Pro, mọi điều khiển kế thừa font của trang. */
+body { font-family: var(--hati-font); }
+button, input, select, textarea, optgroup { font-family: inherit; }
+
+/* Bấm nhanh trên điện thoại: bỏ độ trễ double-tap, không nháy nền xanh. */
+:where(a, button, [role="button"], label, summary, select, input[type="checkbox"], input[type="radio"]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, [role="button"], summary) { cursor: pointer; }
+:where(button:disabled, button[aria-disabled="true"]) { cursor: not-allowed; }
+
+/* Biểu mẫu: viền, bo góc, focus thống nhất (mặc định, màn hình có style riêng vẫn giữ). */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select, textarea) {
+  border-radius: var(--hati-radius);
+  color: var(--hati-text);
+}
+:where(input, select, textarea)::placeholder { color: #94a3b8; opacity: 1; }
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--hati-orange);
+  box-shadow: var(--hati-focus-ring);
+}
+:where(input[type="checkbox"], input[type="radio"]) { accent-color: var(--hati-orange); }
+
+/* iPhone tự phóng to khi ô nhập có chữ < 16px: giữ 16px trên màn hình cảm ứng nhỏ.
+   Không áp cho select: các bộ lọc dạng chip sẽ bị cắt chữ. */
+@media (max-width: 760px) and (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]),
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Số tiền và số liệu thẳng cột. */
+:where(.price, [class*="price"], [class*="Price"], [class*="stat"] b, [class*="kpi"] b) { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

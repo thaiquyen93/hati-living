@@ -1,0 +1,1 @@
+export const routes: string[] = ["/", "/rooms/premium", "/rooms/new", "/notifications"];

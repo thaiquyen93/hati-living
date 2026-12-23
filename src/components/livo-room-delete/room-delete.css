@@ -1,0 +1,31 @@
+.lrd{color:#142033;font-size:14px;line-height:1.5}.lrd-page{max-width:960px;margin:auto;padding:20px 16px 100px}.lrd h1{font-size:clamp(22px,4vw,30px);margin:16px 0 8px}.lrd h2{font-size:18px;margin:0 0 8px;overflow-wrap:anywhere}.lrd-card,.lrd-action form{background:#fff;border:1px solid #e1e7ef;border-radius:14px;padding:16px;margin:12px 0;overflow-wrap:anywhere}.lrd-action{margin:12px 0}.lrd label{display:grid;gap:6px;margin:10px 0}.lrd textarea{width:100%;min-height:76px;border:1px solid #cbd5e1;border-radius:8px;padding:10px;box-sizing:border-box;color:#142033;background:#fff}.lrd button,.lrd-link{display:inline-flex;align-items:center;justify-content:center;border:1px solid #cbd5e1;background:#fff;color:#142033;border-radius:8px;padding:9px 14px;font:inherit;min-height:44px;cursor:pointer;text-decoration:none}.lrd button.lrd-danger{color:#b91c1c;border-color:#fecaca;background:#fff5f5}.lrd button:disabled{opacity:.55;cursor:not-allowed}.lrd button[aria-pressed=true]{background:#142033;color:#fff}.lrd-buttons{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.lrd a{color:#142033;text-decoration:underline}.lrd [role=alert]{color:#b91c1c}.lrd-action>a{margin-left:10px}@media(max-width:600px){.lrd-page{padding:14px 12px 100px}.lrd-card{padding:12px}.lrd textarea{font-size:16px}.lrd-buttons button{flex:1 1 auto}}
+/* HATI_TRASH_UI_V1 — scoped to deletion workspace, never the shared delete button */
+.lrd.lrd-page.hati-trash-page{max-width:none;width:100%;box-sizing:border-box;margin:0;padding:28px 20px 64px;min-height:calc(100vh - 64px);background:#f5f7fa;color:#142033}
+.hati-trash-page .hati-trash-shell{width:100%;max-width:1120px;margin:auto;display:grid;gap:18px;min-width:0}
+.hati-trash-page .hati-trash-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:6px 2px}
+.hati-trash-page .hati-trash-eyebrow{font-size:11px;font-weight:750;letter-spacing:.07em;color:#925000}
+.hati-trash-page .hati-trash-heading h1{margin:7px 0;font-size:clamp(24px,3vw,32px);line-height:1.22;font-weight:750}
+.hati-trash-page .hati-trash-heading p{margin:0;color:#64748b;font-size:14px}
+.hati-trash-page .hati-trash-heading-icon{display:grid;place-items:center;width:54px;height:54px;border-radius:15px;background:#fff0e0;color:#b54b00;flex:none}
+.hati-trash-page .hati-trash-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab{display:grid;justify-content:stretch;justify-items:start;align-content:center;gap:7px;min-width:0;min-height:124px;padding:16px 18px;border:1px solid #dfe5ed;border-radius:16px;background:white;color:#142033;box-shadow:0 3px 12px #14203306;text-align:left;transition:border-color .16s,background .16s}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab.pending svg{color:#b54b00}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab.archived svg{color:#b91c1c}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab.history svg{color:#475569}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab strong{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab span{font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab[aria-pressed=true]{border-color:#f57c00;background:#fffaf5;box-shadow:inset 0 0 0 1px #f57c00;color:#142033}
+.hati-trash-page .hati-trash-tabs .hati-trash-tab:hover{border-color:#b54b00}
+.hati-trash-page .hati-trash-empty{display:grid;justify-items:center;align-content:center;text-align:center;gap:10px;min-height:260px;padding:28px 16px;background:#fff;border:1px solid #e1e7ef;border-radius:18px}
+.hati-trash-page .hati-trash-empty-icon{width:68px;height:68px;display:grid;place-items:center;border-radius:50%;background:#f1f5f9;color:#64748b}
+.hati-trash-page .hati-trash-empty h2{margin:4px 0 0;font-size:17px;color:#142033}
+.hati-trash-page .hati-trash-empty p{margin:0;color:#64748b}
+.hati-trash-page .lrd-card{margin:0;padding:20px;border-radius:16px;border-color:#e1e7ef;box-shadow:0 2px 8px #14203305}
+.hati-trash-page .lrd-card h2{color:#142033}.hati-trash-page .lrd-card p{line-height:1.6;overflow-wrap:anywhere}
+.hati-trash-page .lrd-card a{color:#b54b00;font-weight:650}.hati-trash-page .lrd-card button{border-radius:10px;font-weight:600}
+.hati-trash-page .hati-trash-note{display:flex;align-items:flex-start;gap:9px;color:#475569;font-size:12px;padding:4px 2px;line-height:1.6}
+.hati-trash-page .hati-trash-note svg{color:#15803d;flex:none;margin-top:1px}
+.hati-trash-page [role=alert]{padding:12px 14px;background:#fff1f2;border:1px solid #fecdd3;border-radius:10px;margin:0}
+.hati-trash-page button:focus-visible,.hati-trash-page a:focus-visible{outline:2px solid #b54b00;outline-offset:3px}
+@media(max-width:600px){.lrd.lrd-page.hati-trash-page{padding:18px 12px 40px}.hati-trash-page .hati-trash-shell{gap:12px}.hati-trash-page .hati-trash-tabs{gap:7px}.hati-trash-page .hati-trash-tabs .hati-trash-tab{padding:12px 9px;min-height:108px}.hati-trash-page .hati-trash-tabs .hati-trash-tab strong{font-size:24px}.hati-trash-page .hati-trash-tabs .hati-trash-tab span{font-size:11px}.hati-trash-page .hati-trash-heading-icon{width:42px;height:42px}.hati-trash-page .hati-trash-heading-icon svg{width:22px}.hati-trash-page .hati-trash-empty{min-height:220px}.hati-trash-page .lrd-card{padding:14px}}
+@media(prefers-reduced-motion:reduce){.hati-trash-page .hati-trash-tab{transition:none}}

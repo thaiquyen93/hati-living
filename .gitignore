@@ -9,4 +9,5 @@ out/
 backend/target/
 backend/data/
 *.jar
+!backend/.mvn/wrapper/maven-wrapper.jar
 *.log

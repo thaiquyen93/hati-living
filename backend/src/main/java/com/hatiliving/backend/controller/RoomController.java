@@ -22,8 +22,9 @@ public class RoomController {
                                           @RequestParam(required = false) String approval,
                                           @RequestParam(required = false) String district,
                                           @RequestParam(required = false) String design,
-                                          @RequestParam(required = false) String q) {
-        return roomService.listCatalog(AuthUtils.current(), status, approval, district, design, q);
+                                          @RequestParam(required = false) String q,
+                                          @RequestParam(defaultValue = "false") boolean mine) {
+        return roomService.listCatalog(AuthUtils.current(), status, approval, district, design, q, mine);
     }
 
     @GetMapping("/{id}")
@@ -33,7 +34,7 @@ public class RoomController {
 
     @PostMapping
     public Map<String, Object> create(@RequestBody Map<String, Object> body) {
-        return roomService.submitRoom(AuthUtils.requireRoles("admin", "saler"), body);
+        return roomService.submitRoom(AuthUtils.requireRoles("admin", "saler", "ctv"), body);
     }
 
     @PatchMapping("/{id}")

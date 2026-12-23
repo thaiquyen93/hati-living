@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft, Copy, History, KeyRound, Layers, Lock, LockOpen, Pencil,
+  Copy, History, KeyRound, Layers, Lock, LockOpen, Pencil,
   RefreshCw, Search, ShieldCheck, Trash2, UserPlus, UsersRound, X,
 } from 'lucide-react';
 import { apiFetch, ApiError, type AuthActor } from '@/lib/api-client';
@@ -405,9 +405,8 @@ export default function EmployeesCenterPage() {
   return (
     <main className="lw">
       <header className="lw-header">
-        <Link href="/workspace"><ArrowLeft size={18} /> Không gian làm việc</Link>
         <span><b>HATI<em>LIVING</em></b> · Quản trị Nhân sự</span>
-        <Link href="/admin/banners">Quản lý Banner →</Link>
+        <Link href="/news?tab=banners">Bản tin &amp; Banner →</Link>
       </header>
 
       <section className="lw-hero">

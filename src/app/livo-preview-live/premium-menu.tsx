@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, type ReactNode } from "react";
-import { House, Heart, PlusCircle, Building2, UsersRound, ArrowLeftRight, ContactRound, ChartNoAxesCombined, Bell, ChevronRight, UserRound, ShieldCheck, LogOut, ArrowLeft } from "lucide-react";
+import { House, Heart, PlusCircle, Building2, UsersRound, ArrowLeftRight, ContactRound, ChartNoAxesCombined, Bell, ChevronRight, UserRound, ShieldCheck, LogOut, ArrowLeft, Bot } from "lucide-react";
 import { ProfileAvatar } from "@/components/livo-profile/Profile"; // LIVO_PROFILE_V1
 import type { StaffRole } from "./live-data";
 
@@ -37,14 +37,13 @@ function MenuRow({ icon, label, note, onClick, count }: { icon: ReactNode; label
 type Props = {
   role: StaffRole | null;
   favoriteCount: number;
-  onClose: () => void;
-  onFavorites: () => void;
+  onFavorites?: () => void;
   onNavigate: (href: string) => void;
   onNotifications: () => void;
   onLogout: () => Promise<void>;
 };
 
-export function PremiumMenu({role, favoriteCount, onClose, onFavorites, onNavigate, onNotifications, onLogout}: Props) {
+export function PremiumMenu({role, favoriteCount, onFavorites, onNavigate, onNotifications, onLogout}: Props) {
   const canManage = role === "admin" || role === "manager";
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,7 +68,7 @@ export function PremiumMenu({role, favoriteCount, onClose, onFavorites, onNaviga
       <section className="pm-section pm-quick" aria-label="Truy cập nhanh">
         <h3>TRUY CẬP NHANH</h3>
         <div className="pm-quick-grid">
-          <button type="button" onClick={onClose}><House size={21} aria-hidden="true"/><strong>Danh sách phòng</strong></button>
+          <button type="button" onClick={() => onNavigate("/notifications")}><House size={21} aria-hidden="true"/><strong>Danh sách phòng</strong></button>
           {installedRoutes.has("/rooms/new") && <button type="button" onClick={()=>onNavigate("/rooms/new")}><PlusCircle size={21} aria-hidden="true"/><strong>Đăng phòng</strong></button>}
         </div>
       </section>
@@ -77,7 +76,7 @@ export function PremiumMenu({role, favoriteCount, onClose, onFavorites, onNaviga
         <summary><span><Building2 size={19} aria-hidden="true"/> Bất động sản</span><ChevronRight size={17} aria-hidden="true"/></summary>
         <div className="pm-list">
           {canManage && <MenuRow icon={<Building2 size={20}/>} label="Kho phòng" note="Quản lý nguồn phòng" onClick={()=>onNavigate("/rooms/premium")}/>}
-          <MenuRow icon={<Heart size={20}/>} label="Phòng yêu thích" note="Trong phiên hiện tại" count={favoriteCount} onClick={onFavorites}/>
+          <MenuRow icon={<Heart size={20}/>} label="Phòng yêu thích" note="Trong phiên hiện tại" count={favoriteCount} onClick={() => (onFavorites ? onFavorites() : onNavigate("/notifications"))}/>
         </div>
       </details>
       {canManage && <>
@@ -92,6 +91,7 @@ export function PremiumMenu({role, favoriteCount, onClose, onFavorites, onNaviga
           <div className="pm-list">
             <MenuRow icon={<ContactRound size={20}/>} label="Trung tâm điều hành" note="Tất cả công cụ Premium Live" onClick={()=>onNavigate("/workspace")}/>
             {workRoutes.filter(item=>installedRoutes.has(item.href) && ["/employees/premium","/customers/premium/analytics"].includes(item.href)).map(({href,label,note,icon:Icon})=><MenuRow key={href} icon={<Icon size={20}/>} label={label} note={note} onClick={()=>onNavigate(href)}/>)}
+            {role === "admin" && <MenuRow icon={<Bot size={20}/>} label="Cấu hình Bot Telegram" note="Nhóm nhận ticket & mẫu tin nhắn" onClick={()=>onNavigate("/admin/telegram")}/>}
             {role === "admin" && <MenuRow icon={<ShieldCheck size={20}/>} label="Giao diện hệ thống" note="Chủ đề và lịch áp dụng" onClick={()=>onNavigate("/admin/appearance")}/>}
             <MenuRow icon={<Building2 size={20}/>} label="Yêu cầu xóa / Thùng rác" note="Theo dõi và khôi phục theo quyền" onClick={()=>onNavigate("/rooms/deletion")}/>
           </div>
@@ -100,7 +100,7 @@ export function PremiumMenu({role, favoriteCount, onClose, onFavorites, onNaviga
           <summary><span><Bell size={19} aria-hidden="true"/> Tin tức & thông báo</span><ChevronRight size={17} aria-hidden="true"/></summary>
           <div className="pm-list">
             <MenuRow icon={<Bell size={20}/>} label="HATI NEWS / HONORS" note="Xem bản tin và vinh danh" onClick={()=>onNavigate("/news")}/>
-            {role === "admin" && <MenuRow icon={<Bell size={20}/>} label="Đăng bản tin" note="Thông báo, hình ảnh và vinh danh" onClick={()=>onNavigate("/news?admin=1")}/>}
+            {role === "admin" && <MenuRow icon={<Bell size={20}/>} label="Đăng bản tin & Banner" note="Tin nội bộ, vinh danh & banner Staff" onClick={()=>onNavigate("/news?admin=1")}/>}
             <MenuRow icon={<Bell size={20}/>} label="Thông báo" note={hasNotificationsRoute ? "Cập nhật hệ thống" : "Chưa kết nối"} onClick={onNotifications}/>
           </div>
         </details>

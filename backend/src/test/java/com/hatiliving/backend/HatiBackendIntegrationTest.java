@@ -2,9 +2,9 @@ package com.hatiliving.backend;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.hatiliving.backend.entity.CommissionLevelEntity;
-import com.hatiliving.backend.entity.UserEntity;
+import com.hatiliving.backend.entity.*;
 import com.hatiliving.backend.repository.*;
+import com.hatiliving.backend.service.TelegramInboundService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +38,10 @@ class HatiBackendIntegrationTest {
     @Autowired UserRepository userRepo;
     @Autowired CommissionLevelRepository levelRepo;
     @Autowired TelegramOutboxRepository outboxRepo;
+    @Autowired BotChatRepository botChatRepo;
+    @Autowired TelegramInviteLinkRepository inviteRepo;
+    @Autowired VisitRepository visitRepo;
+    @Autowired TelegramInboundService telegramInboundService;
     @Autowired PasswordEncoder passwordEncoder;
 
     private String adminEmail = "admin.test@hati.local";
@@ -181,8 +185,17 @@ class HatiBackendIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         UUID visitId = UUID.fromString(visitRes.get("id").asText());
+        String visitCode = visitRes.get("visit_code").asText();
         assertThat(visitRes.get("status").asText()).isEqualTo("pending_claim");
         assertThat(outboxRepo.findTopByVisitIdOrderByIdDesc(visitId)).isPresent();
+
+        // All active roles (admin, saler, ctv) receive the new visit ticket notification
+        for (Cookie roleCookie : List.of(adminCookie, salerCookie, ctvCookie)) {
+            String notifs = mvc.perform(get("/api/v1/notifications").cookie(roleCookie))
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(notifs).contains("Ticket báo dẫn mới: " + visitCode);
+        }
 
         // First Saler claims ticket
         mvc.perform(post("/api/v1/visits/" + visitId + "/claim").cookie(salerCookie))
@@ -613,6 +626,281 @@ class HatiBackendIntegrationTest {
         UUID postId = UUID.fromString(post.get("id").asText());
 
         mvc.perform(delete("/api/v1/news/" + postId).cookie(adminCookie))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void ctvRoomSubmit_TriggersAdminRealtimeNotification_And_ReviewNotifiesCtv() throws Exception {
+        Cookie adminCookie = loginCookie(adminEmail, "AdminPass#2027");
+
+        // SSE stream endpoint opens cleanly for Admin
+        mvc.perform(get("/api/v1/notifications/stream").cookie(adminCookie))
+                .andExpect(status().isOk());
+
+        // Create an active CTV
+        JsonNode ctv = mapper.readTree(mvc.perform(post("/api/v1/users").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "role", "ctv",
+                                "email", "ctv.poster@hati.local",
+                                "full_name", "CTV Đăng Phòng",
+                                "password", "CtvPoster#2027"
+                        ))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(ctv.get("ok").asBoolean()).isTrue();
+        Cookie ctvCookie = loginCookie("ctv.poster@hati.local", "CtvPoster#2027");
+
+        // CTV submits a new room (pending Admin review)
+        JsonNode room = mapper.readTree(mvc.perform(post("/api/v1/rooms").cookie(ctvCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "room_name", "Studio CTV Đăng Mới",
+                                "price", 6500000,
+                                "design", "studio",
+                                "city", "TP.HCM",
+                                "district", "Bình Thạnh",
+                                "ward", "Phường 25",
+                                "street", "D2",
+                                "real_address", "55 D2",
+                                "owner_phone", "0911223344"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.approval_status").value("pending"))
+                .andReturn().getResponse().getContentAsString());
+        UUID rid = UUID.fromString(room.get("id").asText());
+        String code = room.get("room_code").asText();
+
+        // CTV can upload media for their own pending room
+        MockMultipartFile photo = new MockMultipartFile("file", "room.png", "image/png", new byte[]{(byte) 0x89, 'P', 'N', 'G', 1, 2, 3, 4});
+        mvc.perform(multipart("/api/v1/media/rooms/" + rid + "?type=image&cover=true").file(photo).cookie(ctvCookie))
+                .andExpect(status().isOk());
+
+        // CTV sees pending submission under ?mine=true, but default /rooms stays strictly approved+available
+        String mineJson = mvc.perform(get("/api/v1/rooms?mine=true").cookie(ctvCookie))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(mineJson).contains(rid.toString());
+
+        String defaultCatalogJson = mvc.perform(get("/api/v1/rooms").cookie(ctvCookie))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(defaultCatalogJson).doesNotContain(rid.toString());
+
+        // Admin receives persisted notification about the new pending room
+        String adminNotifs = mvc.perform(get("/api/v1/notifications").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(adminNotifs).contains("Phòng mới chờ duyệt: " + code);
+
+        // Admin approves the room -> CTV receives notification and room enters default catalog
+        mvc.perform(post("/api/v1/rooms/" + rid + "/review").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("decision", "approved"))))
+                .andExpect(status().isOk());
+
+        String ctvNotifs = mvc.perform(get("/api/v1/notifications").cookie(ctvCookie))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(ctvNotifs).contains("Phòng đã được duyệt: " + code);
+
+        String approvedCatalogJson = mvc.perform(get("/api/v1/rooms").cookie(ctvCookie))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(approvedCatalogJson).contains(rid.toString());
+    }
+
+    @Test
+    void telegramJoinVerification_And_HeartReactionClaimConflictSync() throws Exception {
+        Cookie adminCookie = loginCookie(adminEmail, "AdminPass#2027");
+
+        // Create two Salers and one CTV
+        JsonNode saler1Res = mapper.readTree(mvc.perform(post("/api/v1/users").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "role", "saler",
+                                "email", "saler1.tg@hati.local",
+                                "full_name", "Saler Telegram 1",
+                                "password", "SalerOne#2027"
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        UUID saler1Id = UUID.fromString(saler1Res.get("id").asText());
+        Cookie saler1Cookie = loginCookie("saler1.tg@hati.local", "SalerOne#2027");
+
+        mvc.perform(post("/api/v1/users").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "role", "saler",
+                                "email", "saler2.tg@hati.local",
+                                "full_name", "Saler Telegram 2",
+                                "password", "SalerTwo#2027"
+                        ))))
+                .andExpect(status().isOk());
+        Cookie saler2Cookie = loginCookie("saler2.tg@hati.local", "SalerTwo#2027");
+
+        mvc.perform(post("/api/v1/users").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "role", "ctv",
+                                "email", "ctv.tg@hati.local",
+                                "full_name", "CTV Telegram",
+                                "password", "CtvTgPass#2027"
+                        ))))
+                .andExpect(status().isOk());
+        Cookie ctvCookie = loginCookie("ctv.tg@hati.local", "CtvTgPass#2027");
+
+        // CTV cannot request internal Telegram group join link
+        mvc.perform(post("/api/v1/telegram/join-link").cookie(ctvCookie))
+                .andExpect(status().isForbidden());
+
+        // Prepare group chat + pending 1-time invite link for Saler 1
+        String chatId = "-1009876543210";
+        BotChatEntity chat = new BotChatEntity();
+        chat.setChatId(chatId);
+        chat.setTitle("HATI Saler Test Group");
+        chat.setChatType("supergroup");
+        chat.setBotStatus("administrator");
+        botChatRepo.save(chat);
+
+        String inviteUrl = "https://t.me/+HatiTestJoin123";
+        TelegramInviteLinkEntity link = new TelegramInviteLinkEntity();
+        link.setUserId(saler1Id);
+        link.setChatId(chatId);
+        link.setInviteLink(inviteUrl);
+        link.setState("pending");
+        link.setExpiresAt(OffsetDateTime.now().plusMinutes(10));
+        inviteRepo.save(link);
+
+        // Simulate chat_join_request from Telegram -> links telegram_user_id automatically
+        String joinUpdateJson = mapper.writeValueAsString(Map.of(
+                "update_id", 101,
+                "chat_join_request", Map.of(
+                        "chat", Map.of("id", Long.parseLong(chatId), "title", "HATI Saler Test Group", "type", "supergroup"),
+                        "from", Map.of("id", 777001L, "is_bot", false, "first_name", "Saler", "username", "saler1_tg"),
+                        "invite_link", Map.of("invite_link", inviteUrl)
+                )
+        ));
+        telegramInboundService.processUpdate(mapper.readTree(joinUpdateJson));
+
+        JsonNode saler1Me = mapper.readTree(mvc.perform(get("/api/v1/auth/me").cookie(saler1Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(saler1Me.get("telegramLinked").asBoolean()).isTrue();
+        assertThat(saler1Me.get("telegramUsername").asText()).isEqualTo("saler1_tg");
+        assertThat(inviteRepo.findByInviteLink(inviteUrl).orElseThrow().getState()).isEqualTo("used");
+
+        // Admin creates an approved room -> CTV submits visit ticket
+        JsonNode room = mapper.readTree(mvc.perform(post("/api/v1/rooms").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "room_name", "Phòng Test Telegram ❤️",
+                                "price", 5500000,
+                                "design", "studio",
+                                "city", "TP.HCM",
+                                "district", "Quận 1",
+                                "ward", "Bến Nghé",
+                                "street", "Lê Lợi",
+                                "real_address", "10 Lê Lợi",
+                                "owner_phone", "0909123123"
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        UUID roomId = UUID.fromString(room.get("id").asText());
+
+        JsonNode visit = mapper.readTree(mvc.perform(post("/api/v1/visits").cookie(ctvCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "room_id", roomId,
+                                "customer_name", "Khách Test Tim",
+                                "customer_phone", "0933445566",
+                                "scheduled_at", OffsetDateTime.now().plusHours(3).toString()
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        UUID visitId = UUID.fromString(visit.get("id").asText());
+
+        // Notifications for Saler 2 expose visit_id & pending_claim before claiming
+        String saler2NotifsBefore = mvc.perform(get("/api/v1/notifications").cookie(saler2Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(saler2NotifsBefore).contains(visitId.toString());
+        assertThat(saler2NotifsBefore).contains("\"visit_status\":\"pending_claim\"");
+
+        // Simulate sent outbox message id on Telegram
+        TelegramOutboxEntity ticketOutbox = outboxRepo.findTopByVisitIdAndKindOrderByIdDesc(visitId, "visit_ticket").orElseThrow();
+        ticketOutbox.setChatId(chatId);
+        ticketOutbox.setMessageId("8899");
+        ticketOutbox.setState("sent");
+        outboxRepo.save(ticketOutbox);
+
+        // Unlinked Telegram user reacting ❤️ is ignored
+        String unlinkedReaction = mapper.writeValueAsString(Map.of(
+                "update_id", 102,
+                "message_reaction", Map.of(
+                        "chat", Map.of("id", Long.parseLong(chatId), "type", "supergroup"),
+                        "message_id", 8899,
+                        "user", Map.of("id", 999888L, "first_name", "Stranger"),
+                        "old_reaction", List.of(),
+                        "new_reaction", List.of(Map.of("type", "emoji", "emoji", "❤️"))
+                )
+        ));
+        telegramInboundService.processUpdate(mapper.readTree(unlinkedReaction));
+        assertThat(visitRepo.findById(visitId).orElseThrow().getStatus()).isEqualTo("pending_claim");
+
+        // Saler 1 reacts ❤️ on Telegram -> claims ticket atomically
+        String saler1Heart = mapper.writeValueAsString(Map.of(
+                "update_id", 103,
+                "message_reaction", Map.of(
+                        "chat", Map.of("id", Long.parseLong(chatId), "type", "supergroup"),
+                        "message_id", 8899,
+                        "user", Map.of("id", 777001L, "first_name", "Saler 1"),
+                        "old_reaction", List.of(),
+                        "new_reaction", List.of(Map.of("type", "emoji", "emoji", "❤"))
+                )
+        ));
+        telegramInboundService.processUpdate(mapper.readTree(saler1Heart));
+
+        VisitEntity claimed = visitRepo.findById(visitId).orElseThrow();
+        assertThat(claimed.getStatus()).isEqualTo("claimed");
+        assertThat(claimed.getSalerId()).isEqualTo(saler1Id);
+
+        // Web conflict check: Saler 2 clicking claim on web notification fails cleanly with 409 already_claimed
+        mvc.perform(post("/api/v1/visits/" + visitId + "/claim").cookie(saler2Cookie))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("already_claimed"));
+
+        // Saler 2 notification feed now shows claimed status & Saler 1 name
+        String saler2NotifsAfter = mvc.perform(get("/api/v1/notifications").cookie(saler2Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(saler2NotifsAfter).contains("\"visit_status\":\"claimed\"");
+        assertThat(saler2NotifsAfter).contains("Saler Telegram 1");
+
+        // Admin can customize Telegram message templates; CTV is forbidden
+        mvc.perform(get("/api/v1/telegram/templates").cookie(ctvCookie))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/v1/telegram/templates").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "visit_ticket", "[CUSTOM {{visit_code}}] {{room}} | Khach: {{customer_name}}"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.templates.visit_ticket").value("[CUSTOM {{visit_code}}] {{room}} | Khach: {{customer_name}}"));
+
+        JsonNode customVisit = mapper.readTree(mvc.perform(post("/api/v1/visits").cookie(ctvCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "room_id", roomId,
+                                "customer_name", "Khách Custom Template",
+                                "customer_phone", "0911222333",
+                                "scheduled_at", OffsetDateTime.now().plusHours(5).toString()
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        UUID customVisitId = UUID.fromString(customVisit.get("id").asText());
+        String customVisitCode = customVisit.get("visit_code").asText();
+        TelegramOutboxEntity customOutbox = outboxRepo.findTopByVisitIdAndKindOrderByIdDesc(customVisitId, "visit_ticket").orElseThrow();
+        assertThat(customOutbox.getNotice()).startsWith("[CUSTOM " + customVisitCode + "] ");
+        assertThat(customOutbox.getNotice()).contains("Khách Custom Template");
+
+        // Restore default templates so shared test DB stays clean
+        mvc.perform(put("/api/v1/telegram/templates").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
                 .andExpect(status().isOk());
     }
 }

@@ -94,6 +94,8 @@ public class AppProperties {
         private String alertChatId = "";
         private String webhookSecret = "";
         private long workerPollMs = 10000;
+        private String inboundMode = "auto";
+        private long inboundPollMs = 2500;
 
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
@@ -107,6 +109,10 @@ public class AppProperties {
         public void setWebhookSecret(String webhookSecret) { this.webhookSecret = webhookSecret; }
         public long getWorkerPollMs() { return workerPollMs; }
         public void setWorkerPollMs(long workerPollMs) { this.workerPollMs = workerPollMs; }
+        public String getInboundMode() { return inboundMode; }
+        public void setInboundMode(String inboundMode) { this.inboundMode = inboundMode; }
+        public long getInboundPollMs() { return inboundPollMs; }
+        public void setInboundPollMs(long inboundPollMs) { this.inboundPollMs = inboundPollMs; }
     }
 
     public Jwt getJwt() { return jwt; }

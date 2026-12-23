@@ -4,7 +4,7 @@
   top: 0;
   z-index: 40;
   padding: calc(8px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
-  background: rgba(245, 247, 250, 0.86);
+  background: rgba(245, 247, 250, 0.9);
   -webkit-backdrop-filter: saturate(160%) blur(12px);
   backdrop-filter: saturate(160%) blur(12px);
   border-bottom: 1px solid rgba(226, 232, 240, 0.9);
@@ -13,14 +13,65 @@
 .inner {
   max-width: 1320px;
   margin: auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.leftSlot {
+  justify-self: start;
+}
+
+.centerNav {
+  justify-self: center;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #e3e8ef;
+  border-radius: 14px;
+}
+
+.navPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.navPill:hover {
+  background: #fff7ed;
+  color: #c44a00;
+}
+
+.navPillActive {
+  background: #f28522;
+  color: #fff !important;
+  font-weight: 700;
+  box-shadow: 0 3px 10px rgba(242, 133, 34, 0.25);
+}
+
+.navPillActive:hover {
+  background: #df7517;
+  color: #fff !important;
 }
 
 .actions {
+  grid-column: 3;
+  justify-self: end;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -57,9 +108,35 @@
   background: #fff1e4;
 }
 
-.button:focus-visible {
+.button:focus-visible,
+.navPill:focus-visible {
   outline: 2px solid #b54b00;
   outline-offset: 2px;
+}
+
+@media (max-width: 1024px) {
+  .inner {
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+  }
+
+  .actions {
+    grid-column: 2;
+  }
+
+  .centerNav {
+    grid-column: 1 / -1;
+    order: 3;
+    width: 100%;
+    justify-content: safe center;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .centerNav::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @media (max-width: 480px) {
@@ -74,8 +151,15 @@
     border-radius: 10px;
     font-size: 12px;
   }
+
+  .navPill {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button { transition: none; }
+  .button,
+  .navPill { transition: none; }
 }

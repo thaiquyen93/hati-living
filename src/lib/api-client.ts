@@ -19,6 +19,8 @@ export type AuthActor = {
   active: boolean;
   mustChangePassword: boolean;
   hasAvatar?: boolean;
+  telegramLinked?: boolean;
+  telegramUsername?: string | null;
   permissions?: string[];
   level?: { id: string; code: string; name: string; role: string } | null;
 };
@@ -79,8 +81,8 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
     return (await authMeInFlight) as T;
   }
 
-  // Invalidate client auth cache on mutations to auth or profile
-  if (method !== "GET" && (url.startsWith("/api/v1/auth/") || url.startsWith("/api/v1/profile/"))) {
+  // Invalidate client auth cache on mutations to auth, profile, or telegram link
+  if (method !== "GET" && (url.startsWith("/api/v1/auth/") || url.startsWith("/api/v1/profile/") || url.startsWith("/api/v1/telegram/"))) {
     clearAuthCache();
   }
 

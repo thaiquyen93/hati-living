@@ -19,7 +19,6 @@ function Rooms({rooms}:{rooms:DupRoom[]}){
 // Possible duplicates for review. Nothing here deletes, hides or merges rooms: open each room to decide.
 export default function Duplicates({data}:{data:DuplicateData}){
  return <main className={s.page}>
-  <p><Link href="/buildings">← Tòa nhà</Link></p>
   <h1>Phòng có thể trùng</h1>
   <p className={s.muted}>Danh sách để rà soát. Hệ thống không tự xóa, ẩn hay gộp phòng. Mở từng phòng để sửa số phòng, gỡ khỏi tòa nhà
    hoặc gửi yêu cầu xóa theo quy trình hiện có.</p>

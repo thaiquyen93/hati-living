@@ -4,6 +4,7 @@ import com.hatiliving.backend.config.ApiException;
 import com.hatiliving.backend.entity.*;
 import com.hatiliving.backend.repository.*;
 import com.hatiliving.backend.security.HatiPrincipal;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,6 +12,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Stream;
 
 @Service
 public class VisitService {
@@ -25,11 +27,15 @@ public class VisitService {
     private final UserRepository userRepo;
     private final TelegramOutboxRepository outboxRepo;
     private final NotificationRepository notifRepo;
+    private final RealtimeNotificationService realtimeNotif;
+    private final TelegramTemplateService templateService;
+    private final ApplicationEventPublisher events;
 
     public VisitService(VisitRepository visitRepo, RoomRepository roomRepo, BuildingRepository buildingRepo,
                         CustomerRepository customerRepo, DepositRepository depositRepo,
                         UserRepository userRepo, TelegramOutboxRepository outboxRepo,
-                        NotificationRepository notifRepo) {
+                        NotificationRepository notifRepo, RealtimeNotificationService realtimeNotif,
+                        TelegramTemplateService templateService, ApplicationEventPublisher events) {
         this.visitRepo = visitRepo;
         this.roomRepo = roomRepo;
         this.buildingRepo = buildingRepo;
@@ -38,6 +44,9 @@ public class VisitService {
         this.userRepo = userRepo;
         this.outboxRepo = outboxRepo;
         this.notifRepo = notifRepo;
+        this.realtimeNotif = realtimeNotif;
+        this.templateService = templateService;
+        this.events = events;
     }
 
     public Map<String, Object> listVisits(HatiPrincipal actor) {
@@ -186,65 +195,140 @@ public class VisitService {
         v = visitRepo.save(v);
 
         BuildingEntity building = buildingRepo.findById(room.getBuildingId()).orElse(null);
-        if (actor.isCtv()) {
-            String notice = String.join("\n",
-                    "🔔 HATI · TICKET BÁO DẪN MỚI (" + v.getVisitCode() + ")",
-                    "🏠 Phòng: " + room.getRoomCode() + " - " + room.getRoomName(),
-                    building != null ? ("📍 Khu vực: " + building.getStreet() + ", " + building.getWard() + ", " + building.getDistrict()) : "",
-                    "⏰ Giờ xem: " + VN_FMT.format(v.getScheduledAt()),
-                    "👤 Khách: " + customer.getFullName() + " · " + customer.getPhone(),
-                    "🤝 CTV: " + actor.fullName() + " (" + actor.userCode() + ")",
-                    v.getCustomerNote() != null ? ("📝 Ghi chú: " + v.getCustomerNote()) : "",
-                    "👉 Saler mở web bấm 'Xác nhận nhận dẫn' để tiếp nhận ticket."
-            ).replaceAll("\n+", "\n").trim();
+        String roomLabel = (room.getRoomCode() != null ? room.getRoomCode() + " - " : "") + room.getRoomName();
+        String areaText = building != null
+                ? String.join(", ", Stream.of(building.getStreet(), building.getWard(), building.getDistrict())
+                        .filter(s -> s != null && !s.isBlank()).toList())
+                : "";
+        String timeText = VN_FMT.format(v.getScheduledAt());
+        String actorRoleLabel = actor.isCtv() ? "CTV" : (actor.isAdmin() ? "Admin" : "Saler");
+        String statusText = actor.isCtv() ? "Chờ Saler nhận dẫn" : "Saler đã tiếp nhận dẫn";
 
-            TelegramOutboxEntity outbox = new TelegramOutboxEntity();
-            outbox.setKind("visit_ticket");
-            outbox.setVisitId(v.getId());
-            outbox.setNotice(notice);
-            outbox.setState("pending");
-            outboxRepo.save(outbox);
-        }
+        String staffBody = roomLabel
+                + (!areaText.isEmpty() ? " (" + areaText + ")" : "")
+                + " · Giờ xem: " + timeText
+                + " · Khách: " + customer.getFullName() + " (" + customer.getPhone() + ")"
+                + " · " + actorRoleLabel + ": " + actor.fullName()
+                + " · " + statusText
+                + (v.getCustomerNote() != null ? " · Ghi chú: " + v.getCustomerNote() : "");
+        String ctvBody = roomLabel
+                + (!areaText.isEmpty() ? " (" + areaText + ")" : "")
+                + " · Giờ xem: " + timeText
+                + " · " + actorRoleLabel + ": " + actor.fullName()
+                + " · " + statusText;
+
+        realtimeNotif.notifyAllActiveRoles(
+                "visit_ticket_" + v.getId(),
+                actor.userId(),
+                "Ticket báo dẫn mới: " + v.getVisitCode(),
+                staffBody,
+                ctvBody,
+                "/visits?ticket=" + v.getId(),
+                "visit_ticket"
+        );
+
+        Map<String, String> ticketVars = new LinkedHashMap<>();
+        ticketVars.put("visit_code", v.getVisitCode());
+        ticketVars.put("room", roomLabel);
+        ticketVars.put("area", areaText);
+        ticketVars.put("scheduled_at", timeText);
+        ticketVars.put("customer_name", customer.getFullName());
+        ticketVars.put("customer_phone", customer.getPhone());
+        ticketVars.put("actor_role", actorRoleLabel);
+        ticketVars.put("actor_name", actor.fullName());
+        ticketVars.put("actor_code", actor.userCode());
+        ticketVars.put("note", v.getCustomerNote() != null ? v.getCustomerNote() : "");
+        ticketVars.put("action_hint", actor.isCtv()
+                ? "👉 Saler bấm 'Nhận dẫn khách' trên thông báo web hoặc thả ❤️ vào tin nhắn này để nhận ticket."
+                : "📌 Trạng thái: " + statusText);
+        String notice = templateService.render("visit_ticket", ticketVars);
+
+        TelegramOutboxEntity outbox = new TelegramOutboxEntity();
+        outbox.setKind("visit_ticket");
+        outbox.setVisitId(v.getId());
+        outbox.setNotice(notice);
+        outbox.setState("pending");
+        outboxRepo.save(outbox);
+        events.publishEvent(new TelegramEvents.OutboxQueuedEvent(v.getId()));
 
         return Map.of("id", v.getId(), "visit_code", v.getVisitCode(), "status", v.getStatus());
     }
 
     @Transactional
     public Map<String, Object> claimVisit(HatiPrincipal actor, UUID visitId) {
-        if (!actor.isSaler() && !actor.isAdmin()) {
+        return claimVisitInternal(actor.userId(), actor.role(), actor.fullName(), actor.userCode(), visitId, "web");
+    }
+
+    @Transactional
+    public Map<String, Object> claimVisitFromTelegram(UserEntity user, UUID visitId) {
+        return claimVisitInternal(user.getId(), user.getRole(), user.getFullName(), user.getUserCode(), visitId, "telegram");
+    }
+
+    private Map<String, Object> claimVisitInternal(UUID userId, String role, String fullName, String userCode,
+                                                     UUID visitId, String channel) {
+        if (!"saler".equals(role) && !"admin".equals(role)) {
             throw ApiException.forbidden("forbidden", "Chỉ Saler hoặc Admin được nhận dẫn khách.");
         }
-        // Atomic pessimistic row lock prevents two Salers claiming the same ticket concurrently
+        // Atomic pessimistic row lock prevents concurrent claims between web UI and Telegram ❤️
         VisitEntity v = visitRepo.findByIdForUpdate(visitId)
                 .orElseThrow(() -> ApiException.notFound("not_found", "Không tìm thấy lịch dẫn."));
         if (!"pending_claim".equals(v.getStatus()) || v.getSalerId() != null) {
-            throw ApiException.conflict("already_claimed", "Ticket này vừa được Saler khác nhận dẫn trước đó.");
+            String ownerName = v.getSalerId() != null
+                    ? userRepo.findById(v.getSalerId()).map(UserEntity::getFullName).orElse("Saler khác")
+                    : "Saler khác";
+            throw ApiException.conflict("already_claimed",
+                    "Ticket " + v.getVisitCode() + " vừa được " + ownerName + " nhận dẫn trước đó.");
         }
 
-        v.setSalerId(actor.userId());
+        v.setSalerId(userId);
         v.setClaimedAt(OffsetDateTime.now());
         v.setStatus("claimed");
         v.setRev(v.getRev() + 1);
         visitRepo.save(v);
 
         if (v.getCtvId() != null) {
-            NotificationEntity notif = new NotificationEntity();
-            notif.setUserId(v.getCtvId());
-            notif.setEventKey("visit_claimed_" + v.getId());
-            notif.setTitle("Saler đã nhận dẫn " + v.getVisitCode());
-            notif.setBody(actor.fullName() + " đã nhận dẫn khách lịch " + v.getVisitCode());
-            notif.setHref("/visits?ticket=" + v.getId());
-            notifRepo.save(notif);
+            realtimeNotif.notifyAndPush(
+                    v.getCtvId(),
+                    "visit_claimed_" + v.getId(),
+                    "Saler đã nhận dẫn " + v.getVisitCode(),
+                    fullName + " đã nhận dẫn khách lịch " + v.getVisitCode() + ("telegram".equals(channel) ? " (qua Telegram)" : ""),
+                    "/visits?ticket=" + v.getId(),
+                    "visit_claimed"
+            );
         }
 
+        Map<String, Object> visitSync = new LinkedHashMap<>();
+        visitSync.put("visit_id", v.getId().toString());
+        visitSync.put("visit_code", v.getVisitCode());
+        visitSync.put("status", v.getStatus());
+        visitSync.put("saler_id", userId.toString());
+        visitSync.put("saler_name", fullName);
+        visitSync.put("saler_code", userCode);
+        visitSync.put("channel", channel);
+        realtimeNotif.pushEventToAllConnected("visit_updated", visitSync);
+
+        Map<String, String> updateVars = Map.of(
+                "visit_code", v.getVisitCode(),
+                "saler_name", fullName,
+                "saler_code", userCode,
+                "channel_label", "telegram".equals(channel) ? "qua ❤️ Telegram" : "trên web"
+        );
         TelegramOutboxEntity outbox = new TelegramOutboxEntity();
         outbox.setKind("visit_update");
         outbox.setVisitId(v.getId());
-        outbox.setNotice("✅ Ticket " + v.getVisitCode() + " đã được Saler " + actor.fullName() + " (" + actor.userCode() + ") xác nhận nhận dẫn.");
+        outbox.setNotice(templateService.render("visit_update", updateVars));
         outbox.setState("pending");
         outboxRepo.save(outbox);
+        events.publishEvent(new TelegramEvents.OutboxQueuedEvent(v.getId()));
+        events.publishEvent(new TelegramEvents.VisitClaimedEvent(v.getId(), v.getVisitCode(), fullName, userCode));
 
-        return Map.of("ok", true, "status", v.getStatus(), "saler_id", v.getSalerId());
+        return Map.of(
+                "ok", true,
+                "status", v.getStatus(),
+                "visit_code", v.getVisitCode(),
+                "saler_id", v.getSalerId(),
+                "saler_name", fullName
+        );
     }
 
     @Transactional
@@ -273,6 +357,12 @@ public class VisitService {
         v.setRev(v.getRev() + 1);
         visitRepo.save(v);
 
+        realtimeNotif.pushEventToAllConnected("visit_updated", Map.of(
+                "visit_id", v.getId().toString(),
+                "visit_code", v.getVisitCode(),
+                "status", v.getStatus()
+        ));
+
         return Map.of("ok", true, "status", v.getStatus());
     }
 
@@ -285,13 +375,26 @@ public class VisitService {
                 .filter(u -> u.isActive() && ("saler".equals(u.getRole()) || "admin".equals(u.getRole())))
                 .orElseThrow(() -> ApiException.badRequest("invalid_saler", "Saler không hợp lệ hoặc đang ngừng hoạt động."));
 
+        boolean wasPending = "pending_claim".equals(v.getStatus());
         v.setSalerId(saler.getId());
-        if ("pending_claim".equals(v.getStatus())) {
+        if (wasPending) {
             v.setStatus("claimed");
             v.setClaimedAt(OffsetDateTime.now());
         }
         v.setRev(v.getRev() + 1);
         visitRepo.save(v);
+
+        Map<String, Object> sync = new LinkedHashMap<>();
+        sync.put("visit_id", v.getId().toString());
+        sync.put("visit_code", v.getVisitCode());
+        sync.put("status", v.getStatus());
+        sync.put("saler_id", saler.getId().toString());
+        sync.put("saler_name", saler.getFullName());
+        sync.put("saler_code", saler.getUserCode());
+        realtimeNotif.pushEventToAllConnected("visit_updated", sync);
+        if (wasPending) {
+            events.publishEvent(new TelegramEvents.VisitClaimedEvent(v.getId(), v.getVisitCode(), saler.getFullName(), saler.getUserCode()));
+        }
         return Map.of("ok", true, "saler_id", saler.getId(), "status", v.getStatus());
     }
 

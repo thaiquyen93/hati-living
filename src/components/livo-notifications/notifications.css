@@ -5,3 +5,53 @@
 
 /* V4.9 — Notification Center compact, scoped to existing module */
 .lvn{font-family:var(--font-inter),Arial,sans-serif;min-width:0}.lvn-page{width:100%;padding-top:18px}.lvn-header{margin-bottom:14px}.lvn h1{font-size:clamp(22px,3vw,29px);margin:8px 0 4px}.lvn-stats{margin-bottom:12px;gap:8px}.lvn-stats>div{padding:11px 14px;border-radius:12px;min-width:0}.lvn-stats strong{font-size:24px}.lvn-panel{padding:14px;min-width:0}.lvn-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}.lvn-toolbar{margin:10px 0}.lvn-priority-toggle{display:flex;align-items:center;gap:6px;font-size:12px}.lvn-priority-toggle input{accent-color:#142033;width:16px;height:16px;flex:none}.lvn-drawer{overscroll-behavior:contain;overflow-y:auto}.lvn-item-title strong{min-width:0;overflow-wrap:anywhere}.lvn-loading,.lvn-error{overflow-wrap:anywhere}.lvn .lvn-open-card{padding:10px 12px}.lvn .lvn-full-link{margin-bottom:12px}@media(max-width:620px){.lvn-page{padding:12px 10px 90px}.lvn-panel{padding:10px}.lvn-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.lvn-stats>div{padding:9px 7px}.lvn-stats strong{font-size:20px}.lvn-header{gap:8px}.lvn-header>div{min-width:0}.lvn-toolbar>div{width:100%}.lvn-toolbar>div button{flex:1;min-width:0}.lvn .lvn-open-card{padding:10px 8px}}
+
+/* Realtime SSE Toast Stack */
+.lvn-toast-stack{position:fixed;top:76px;right:16px;z-index:120;display:grid;gap:10px;width:min(360px,calc(100vw - 24px));pointer-events:none}
+.lvn-toast{pointer-events:auto;background:#142033;color:#fff;border:1px solid #f28522;border-radius:14px;padding:13px 14px;box-shadow:0 14px 34px rgba(11,34,73,.34);display:grid;gap:6px;animation:lvn-slide-in .24s ease-out}
+.lvn-toast-head{display:flex;align-items:center;gap:8px}
+.lvn-toast-head strong{flex:1;font-size:13.5px;line-height:1.35;color:#fff}
+.lvn-toast-head button{background:transparent;border:0;color:#cbd5e1;padding:2px;display:grid;place-items:center}
+.lvn-toast-dot{width:8px;height:8px;border-radius:50%;background:#f28522;flex-shrink:0}
+.lvn-toast p{margin:0;font-size:12.5px;line-height:1.45;color:#dbe6f5}
+.lvn-toast-link{display:inline-flex;align-items:center;width:fit-content;margin-top:2px;font-size:12.5px;font-weight:700;color:#ffc386!important;text-decoration:none}
+@keyframes lvn-slide-in{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+
+/* Inline feed + Bell popup modal */
+.lvn-inline-section{background:#fff;border:1px solid var(--lvn-line);border-radius:18px;padding:18px;box-shadow:0 4px 16px rgba(11,34,73,.05)}
+.lvn-inline-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.lvn-inline-head h2{margin:0;font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lvn-inline-head p{margin:3px 0 0;font-size:13px;color:var(--lvn-muted)}
+.lvn-unread-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;background:#fff0df;color:#c44a00;font-size:12px;font-weight:700}
+.lvn-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.lvn-tab{border:1px solid var(--lvn-line);background:#f8fafc;color:var(--lvn-navy);border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700}
+.lvn-tab[aria-selected="true"]{background:var(--lvn-navy);border-color:var(--lvn-navy);color:#fff}
+.lvn-popup{width:min(680px,calc(100vw - 24px));max-height:85dvh;margin:auto;border:0;border-radius:20px;padding:0;background:#fff;color:var(--lvn-navy);box-shadow:0 24px 60px rgba(11,34,73,.3);overflow:auto}
+.lvn-popup::backdrop{background:rgba(11,23,46,.55);backdrop-filter:blur(3px)}
+.lvn-popup-body{padding:18px}
+.lvn-popup-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.lvn-popup-top h2{margin:0;font-size:18px;font-weight:800}
+.lvn-popup-close{width:38px;height:38px;border-radius:999px;border:1px solid var(--lvn-line);background:#f8fafc;display:grid;place-items:center;color:var(--lvn-navy)}
+.lvn-back-link{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;border:1px solid var(--lvn-line);background:#fff;font-size:13px;font-weight:600;margin-bottom:8px}
+
+/* Claim ticket directly on notification & Telegram Connect Card */
+.lvn-claim-btn{background:#f28522!important;color:#fff!important;border:0!important;border-radius:9px;padding:6px 12px!important;font-size:12px!important;font-weight:750!important;display:inline-flex;align-items:center;gap:5px}
+.lvn-claim-btn:hover{background:#d96e0c!important}
+.lvn-status-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700}
+.lvn-status-pending{background:#fff0df;color:#b45309}
+.lvn-status-claimed{background:#dcfce7;color:#15803d}
+.lvn-status-other{background:#f1f5f9;color:#475569}
+.lvn-toast-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.lvn-toast-claim{background:#f28522;color:#142033;border:0;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:5px}
+.lvn-tg-card{background:#fff;border:1px solid #fed7aa;border-left:4px solid #f28522;border-radius:16px;padding:14px 16px;margin:12px 0;color:#142033}
+.lvn-tg-card.lvn-tg-linked{border-color:#bbf7d0;border-left-color:#16a34a;background:#f7fef9}
+.lvn-tg-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lvn-tg-icon{width:38px;height:38px;border-radius:11px;background:#fff4e8;color:#d95b00;display:grid;place-items:center;flex-shrink:0}
+.lvn-tg-linked .lvn-tg-icon{background:#dcfce7;color:#15803d}
+.lvn-tg-copy{flex:1;min-width:220px}
+.lvn-tg-copy strong{display:block;font-size:14px;font-weight:750}
+.lvn-tg-copy p{margin:2px 0 0;font-size:12.5px;color:#475569;line-height:1.45}
+.lvn-tg-actions{display:flex;gap:8px;flex-wrap:wrap}
+.lvn-tg-btn{background:#142033;color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:7px}
+.lvn-tg-hint{margin:8px 0 0;font-size:12.5px;color:#334155}
+.lvn-tg-hint a{color:#c2410c;font-weight:700;text-decoration:underline}

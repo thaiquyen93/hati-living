@@ -29,6 +29,12 @@ public class TelegramSettingEntity {
     @Column(name = "verified_at")
     private OffsetDateTime verifiedAt;
 
+    @Column(name = "last_update_id")
+    private Long lastUpdateId;
+
+    @Column(name = "templates_json", columnDefinition = "text")
+    private String templatesJson;
+
     @PrePersist
     @PreUpdate
     void touch() {
@@ -47,4 +53,8 @@ public class TelegramSettingEntity {
     public void setVerifiedBy(UUID verifiedBy) { this.verifiedBy = verifiedBy; }
     public OffsetDateTime getVerifiedAt() { return verifiedAt; }
     public void setVerifiedAt(OffsetDateTime verifiedAt) { this.verifiedAt = verifiedAt; }
+    public Long getLastUpdateId() { return lastUpdateId; }
+    public void setLastUpdateId(Long lastUpdateId) { this.lastUpdateId = lastUpdateId; }
+    public String getTemplatesJson() { return templatesJson; }
+    public void setTemplatesJson(String templatesJson) { this.templatesJson = templatesJson; }
 }

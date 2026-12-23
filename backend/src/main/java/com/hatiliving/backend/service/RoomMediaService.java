@@ -49,13 +49,13 @@ public class RoomMediaService {
     @Transactional
     public Map<String, Object> uploadRoomMedia(HatiPrincipal actor, UUID roomId, MultipartFile file,
                                               String requestedType, boolean asCover) {
-        if (!actor.isAdmin() && !actor.isSaler()) {
-            throw ApiException.forbidden("forbidden", "Chỉ Admin hoặc Saler được tải media phòng.");
+        if (!actor.isAdmin() && !actor.isSaler() && !actor.isCtv()) {
+            throw ApiException.forbidden("forbidden", "Chỉ Admin, Saler hoặc CTV được tải media phòng.");
         }
         RoomEntity room = roomRepo.findById(roomId).filter(r -> r.getDeletedAt() == null)
                 .orElseThrow(() -> ApiException.notFound("not_found", "Không tìm thấy phòng."));
-        if (actor.isSaler() && !room.getCreatedBy().equals(actor.userId())) {
-            throw ApiException.forbidden("forbidden", "Saler chỉ được tải media cho phòng mình đăng.");
+        if (!actor.isAdmin() && !room.getCreatedBy().equals(actor.userId())) {
+            throw ApiException.forbidden("forbidden", "Bạn chỉ được tải media cho phòng mình đăng.");
         }
 
         if (file == null || file.isEmpty() || file.getSize() > MAX_BYTES) {
@@ -124,11 +124,11 @@ public class RoomMediaService {
 
     @Transactional
     public void deleteRoomMedia(HatiPrincipal actor, UUID mediaId) {
-        if (!actor.isAdmin() && !actor.isSaler()) throw ApiException.forbidden("forbidden", "Không có quyền xóa.");
+        if (!actor.isAdmin() && !actor.isSaler() && !actor.isCtv()) throw ApiException.forbidden("forbidden", "Không có quyền xóa.");
         RoomMediaEntity media = mediaRepo.findById(mediaId)
                 .orElseThrow(() -> ApiException.notFound("not_found", "Không tìm thấy media."));
         RoomEntity room = roomRepo.findById(media.getRoomId()).orElse(null);
-        if (actor.isSaler() && (room == null || !room.getCreatedBy().equals(actor.userId()))) {
+        if (!actor.isAdmin() && (room == null || !room.getCreatedBy().equals(actor.userId()))) {
             throw ApiException.forbidden("forbidden", "Không có quyền xóa media này.");
         }
         storage.delete(media.getStoragePath());
@@ -142,7 +142,8 @@ public class RoomMediaService {
                 .filter(r -> r.getDeletedAt() == null)
                 .orElseThrow(() -> ApiException.notFound("not_found", "Không tìm thấy phòng."));
 
-        if (actor.isCtv() && (!"approved".equals(room.getApprovalStatus()) || !"available".equals(room.getStatus()))) {
+        if (actor.isCtv() && (!"approved".equals(room.getApprovalStatus()) || !"available".equals(room.getStatus()))
+                && !room.getCreatedBy().equals(actor.userId())) {
             throw ApiException.forbidden("forbidden", "Bạn không có quyền xem media phòng này.");
         }
         if (actor.isSaler() && !"approved".equals(room.getApprovalStatus()) && !room.getCreatedBy().equals(actor.userId())) {

@@ -1,4 +1,4 @@
-﻿import { dirname } from "path";
+import { dirname } from "path";
 import { fileURLToPath } from "url";
 import { FlatCompat } from "@eslint/eslintrc";
 
@@ -10,6 +10,7 @@ export default [
   {
     ignores: [
       ".next/**",
+      ".next-dev/**",
       ".next_backup_*/**",
       ".next_recovery_*/**",
       "node_modules/**",

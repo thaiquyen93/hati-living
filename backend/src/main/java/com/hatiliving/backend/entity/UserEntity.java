@@ -47,6 +47,15 @@ public class UserEntity {
     @Column(name = "permissions_json", nullable = false)
     private String permissionsJson = "[]";
 
+    @Column(name = "telegram_user_id", unique = true)
+    private Long telegramUserId;
+
+    @Column(name = "telegram_username")
+    private String telegramUsername;
+
+    @Column(name = "telegram_linked_at")
+    private OffsetDateTime telegramLinkedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -97,6 +106,12 @@ public class UserEntity {
     public void setDeletedAt(OffsetDateTime deletedAt) { this.deletedAt = deletedAt; }
     public String getPermissionsJson() { return permissionsJson; }
     public void setPermissionsJson(String permissionsJson) { this.permissionsJson = permissionsJson == null ? "[]" : permissionsJson; }
+    public Long getTelegramUserId() { return telegramUserId; }
+    public void setTelegramUserId(Long telegramUserId) { this.telegramUserId = telegramUserId; }
+    public String getTelegramUsername() { return telegramUsername; }
+    public void setTelegramUsername(String telegramUsername) { this.telegramUsername = telegramUsername; }
+    public OffsetDateTime getTelegramLinkedAt() { return telegramLinkedAt; }
+    public void setTelegramLinkedAt(OffsetDateTime telegramLinkedAt) { this.telegramLinkedAt = telegramLinkedAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
 }

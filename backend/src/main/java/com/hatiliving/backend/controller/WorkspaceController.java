@@ -1,8 +1,11 @@
 package com.hatiliving.backend.controller;
 
 import com.hatiliving.backend.security.AuthUtils;
+import com.hatiliving.backend.service.RealtimeNotificationService;
 import com.hatiliving.backend.service.WorkspaceContentService;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Map;
 import java.util.UUID;
@@ -11,9 +14,12 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class WorkspaceController {
     private final WorkspaceContentService workspaceService;
+    private final RealtimeNotificationService realtimeNotifService;
 
-    public WorkspaceController(WorkspaceContentService workspaceService) {
+    public WorkspaceController(WorkspaceContentService workspaceService,
+                               RealtimeNotificationService realtimeNotifService) {
         this.workspaceService = workspaceService;
+        this.realtimeNotifService = realtimeNotifService;
     }
 
     @GetMapping("/news")
@@ -43,6 +49,11 @@ public class WorkspaceController {
     @GetMapping("/notifications")
     public Map<String, Object> listNotifications() {
         return workspaceService.listNotifications(AuthUtils.current());
+    }
+
+    @GetMapping(value = "/notifications/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamNotifications() {
+        return realtimeNotifService.subscribe(AuthUtils.current().userId());
     }
 
     @PostMapping("/notifications/{id}/read")

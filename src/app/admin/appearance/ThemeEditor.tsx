@@ -1,6 +1,5 @@
 'use client';
 import { useState } from 'react';
-import Link from 'next/link';
 import { apiFetch } from '@/lib/api-client';
 import { modes, resolveSeason, validConfig, type Mode, type ThemeConfig } from '@/lib/livo-season';
 import './editor.css';
@@ -32,7 +31,6 @@ export default function ThemeEditor({ initial }: { initial: ThemeConfig }) {
 
   return (
     <main className="livo-theme-editor">
-      <Link href="/livo-preview-live">← Về trang quản trị</Link>
       <h1>Giao diện theo mùa</h1>
       <p>Cấu hình chung cho hệ thống (Admin, Saler, CTV, đăng nhập).</p>
       <div className="livo-theme-grid">

@@ -59,9 +59,9 @@ test('tileState: open, pending, closed', () => {
   assert.equal(tileState({ status: 'reserved' }, false), 'closed');
 });
 
-test('copyFrom: price in millions, never the room number', () => {
-  assert.deepEqual(copyFrom({ price: 5200000, area: 28, design: 'studio', floor: 3 }), { price: '5.2', area: '28', design: 'studio', floor: '3' });
-  assert.deepEqual(copyFrom({ price: 4750000, area: null, design: 'other', floor: null }), { price: '4.75', area: '', design: '', floor: '' });
+test('copyFrom: price in dong, never the room number', () => {
+  assert.deepEqual(copyFrom({ price: 5200000, area: 28, design: 'studio', floor: 3 }), { price: '5200000', area: '28', design: 'studio', floor: '3' });
+  assert.deepEqual(copyFrom({ price: 4750000, area: null, design: 'other', floor: null }), { price: '4750000', area: '', design: '', floor: '' });
   assert.deepEqual(copyFrom({ price: 0, area: 0, design: null, floor: 0 }), { price: '', area: '', design: '', floor: '0' });
   assert.equal('unit' in copyFrom({ price: 1, area: 1, design: null, floor: 1 }), false);
 });

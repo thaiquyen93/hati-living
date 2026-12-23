@@ -1,13 +1,16 @@
 'use client';
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import { Bot, Check, Phone, RefreshCw, Search, X } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api-client';
+import { TelegramConnectCard } from '@/components/livo-notifications/TelegramConnectCard';
 import s from './visits.module.css';
 import { checkVisit, visitCode } from '@/lib/hati-visit-form.mjs';
 
 type Person = { id: string; name: string; code: string; role: string; active: boolean };
 type Visit = {
   id: string; visit_code?: string; rev: number; starts: string; room_id?: string; room: string;
+  real_address?: string;
   status?: string; visit_source?: string; ctv_id?: string | null; ctv_name?: string | null; ctv_code?: string | null;
   saler_id?: string | null; saler_name?: string | null; saler_code?: string | null;
   owner: string; sponsor: string | null; mine: boolean; cancelled: boolean; delivery: string;
@@ -20,11 +23,23 @@ type List = {
   stats?: { pending_claim?: number; claimed?: number; closed?: number; no_deal?: number } | null;
 };
 
-const vn = (date: string) => new Date(Date.parse(date) + 25200000).toISOString().slice(0, 16);
-const deliveryLabel: Record<string, string> = { sent: 'Đã gửi Telegram', pending: 'Chờ gửi', sending: 'Đang gửi', uncertain: 'Chưa xác định', failed: 'Gửi lỗi' };
+const formatVnDate = (date: string) => {
+  const iso = new Date(Date.parse(date) + 25200000).toISOString();
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return { date: `${d}/${m}/${y}`, time: iso.slice(11, 16) };
+};
+
+const deliveryLabel: Record<string, string> = {
+  sent: 'TG: Đã gửi',
+  pending: 'TG: Chờ gửi',
+  sending: 'TG: Đang gửi',
+  uncertain: 'TG: Chưa rõ',
+  failed: 'TG: Gửi lỗi',
+};
+
 const visitStatusLabel: Record<string, string> = {
   pending_claim: 'Chờ Saler nhận dẫn',
-  claimed: 'Saler đã nhận dẫn',
+  claimed: 'Đang nhận dẫn',
   visited_no_deal: 'Đã dẫn · chưa chốt',
   closed: 'Chốt thành công',
   cancelled: 'Đã hủy',
@@ -38,6 +53,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
   const [outcomeId, setOutcomeId] = useState<string | null>(null);
   const [outcomeNote, setOutcomeNote] = useState('');
   const [filter, setFilter] = useState<string>('all');
+  const [query, setQuery] = useState('');
   const saving = useRef(false);
   const message = useRef<HTMLParagraphElement>(null);
 
@@ -45,7 +61,6 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
   const saler = data.role === 'saler';
   const ctv = data.role === 'ctv';
   const sellers = data.people.filter(p => p.role === 'saler' && p.active);
-  const ctvs = data.people.filter(p => p.role === 'ctv');
 
   const refresh = useCallback(async () => {
     if (saving.current) return;
@@ -54,6 +69,16 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
       if (fresh && !saving.current) set(fresh);
     } catch { /* ignore background polling failure */ }
   }, []);
+
+  useEffect(() => {
+    const onLive = () => { void refresh(); };
+    window.addEventListener('hati:notification', onLive);
+    window.addEventListener('hati:visit-updated', onLive);
+    return () => {
+      window.removeEventListener('hati:notification', onLive);
+      window.removeEventListener('hati:visit-updated', onLive);
+    };
+  }, [refresh]);
 
   async function save(op: 'create' | 'claim' | 'outcome' | 'cancel' | 'reassign', payload: Record<string, unknown>) {
     if (saving.current) return;
@@ -113,118 +138,315 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
     if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
   }, [ticket]);
 
-  const pendingTickets = data.visits.filter(v => v.status === 'pending_claim');
-  const listRows = data.visits.filter(v => filter === 'all' || (v.status ?? (v.cancelled ? 'cancelled' : 'claimed')) === filter);
+  const counts = useMemo(() => {
+    const map: Record<string, number> = {
+      all: data.visits.length,
+      pending_claim: 0,
+      claimed: 0,
+      visited_no_deal: 0,
+      closed: 0,
+      cancelled: 0,
+    };
+    for (const v of data.visits) {
+      const st = v.status ?? (v.cancelled ? 'cancelled' : 'claimed');
+      map[st] = (map[st] ?? 0) + 1;
+    }
+    return map;
+  }, [data.visits]);
+
+  const listRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return data.visits.filter(v => {
+      const st = v.status ?? (v.cancelled ? 'cancelled' : 'claimed');
+      if (filter !== 'all' && st !== filter) return false;
+      if (!q) return true;
+      const hay = [
+        v.visit_code || visitCode(v.id),
+        v.room,
+        v.real_address,
+        v.customer,
+        v.phone,
+        v.ctv_name,
+        v.ctv_code,
+        v.saler_name,
+        v.saler_code,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
+  }, [data.visits, filter, query]);
 
   return (
     <main className={s.page}>
-      <Link href={room && (ctv || saler) ? (ctv ? '/partner/rooms/' : '/rooms/') + room : admin ? '/employees/premium' : ctv ? '/partner' : '/staff/workspace'}>
-        {room ? '← Quay lại phòng' : '← Quay lại'}
-      </Link>
-      <h1>{admin ? 'Quản lý Lịch dẫn & CTV' : saler ? 'Ticket báo dẫn & Lịch dẫn phòng' : 'Lịch báo dẫn của tôi'}</h1>
-      <p>{data.name} · {data.code}</p>
-      <p role="status" ref={message}>{info}</p>
+      <header className={s.head}>
+        <div>
+          <small>HATI LIVING · LỊCH DẪN KHÁCH</small>
+          <h1>{admin ? 'Quản lý Ticket & Lịch dẫn phòng' : saler ? 'Ticket báo dẫn & Lịch dẫn' : 'Lịch báo dẫn của tôi'}</h1>
+          <p>{data.name} · {data.code}</p>
+        </div>
+        <div className={s.headActions}>
+          {admin && (
+            <Link href="/admin/telegram" className={s.btnOutline}>
+              <Bot size={15} /> Cấu hình Bot Telegram
+            </Link>
+          )}
+          <button type="button" className={s.btnOutline} disabled={busy} onClick={() => void refresh()}>
+            <RefreshCw size={14} /> Làm mới
+          </button>
+        </div>
+      </header>
 
-      {data.stats && (
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 8, margin: '12px 0' }}>
-          <div style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 10 }}><b>{data.stats.pending_claim ?? 0}</b><br /><small>Chờ Saler nhận</small></div>
-          <div style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 10 }}><b>{data.stats.claimed ?? 0}</b><br /><small>Đang nhận dẫn</small></div>
-          <div style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 10 }}><b>{data.stats.closed ?? 0}</b><br /><small>Chốt thành công</small></div>
-          <div style={{ padding: 10, border: '1px solid #e2e8f0', borderRadius: 10 }}><b>{data.stats.no_deal ?? 0}</b><br /><small>Đã dẫn · chưa chốt</small></div>
-        </section>
-      )}
+      {(saler || admin) && <TelegramConnectCard variant="compact" />}
+
+      {info && <p className={s.notice} role="status" ref={message}>{info}</p>}
+      {!info && <p ref={message} style={{ margin: 0 }} />}
+
+      <section className={s.stats} aria-label="Thống kê lịch dẫn">
+        {[
+          ['pending_claim', 'Chờ Saler nhận', data.stats?.pending_claim ?? counts.pending_claim],
+          ['claimed', 'Đang nhận dẫn', data.stats?.claimed ?? counts.claimed],
+          ['closed', 'Chốt thành công', data.stats?.closed ?? counts.closed],
+          ['visited_no_deal', 'Đã dẫn · chưa chốt', data.stats?.no_deal ?? counts.visited_no_deal],
+        ].map(([k, lbl, val]) => (
+          <button
+            key={String(k)}
+            type="button"
+            className={`${s.statCard} ${filter === k ? s.statActive : ''}`}
+            onClick={() => setFilter(f => (f === k ? 'all' : String(k)))}
+          >
+            <small>{lbl}</small>
+            <strong>{val}</strong>
+          </button>
+        ))}
+      </section>
 
       {adding && (
-        <form onSubmit={e => {
-          e.preventDefault(); const f = new FormData(e.currentTarget);
-          const problem = checkVisit(String(f.get('starts')), String(f.get('customer')), String(f.get('phone')));
-          if (problem) { tell(problem); message.current?.scrollIntoView({ block: 'center' }); return; }
-          void save('create', { room, starts: f.get('starts') + ':00+07:00', customer: f.get('customer'), phone: f.get('phone'), note: f.get('note') });
-        }}>
-          <h2>Báo dẫn khách · {label}</h2>
-          <p>{ctv ? 'Sau khi lưu, hệ thống tự động gửi ticket lên nhóm Telegram để Saler xác nhận dẫn khách.' : 'Thông tin lịch dẫn phòng được ghi nhận trên hệ thống.'}</p>
-          <label>Thời gian (giờ Việt Nam)<input name="starts" type="datetime-local" required /></label>
-          <label>Tên khách hàng *<input name="customer" autoComplete="off" maxLength={120} required /></label>
-          <label>Số điện thoại khách *<input name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="0912345678 hoặc +44 7911 123456" maxLength={24} required /></label>
-          <label>Ghi chú<textarea name="note" maxLength={500} /></label>
-          <button disabled={busy}>Lưu lịch</button> <button type="button" disabled={busy} onClick={() => add(false)}>Đóng</button>
+        <form
+          className={s.formCard}
+          onSubmit={e => {
+            e.preventDefault(); const f = new FormData(e.currentTarget);
+            const problem = checkVisit(String(f.get('starts')), String(f.get('customer')), String(f.get('phone')));
+            if (problem) { tell(problem); message.current?.scrollIntoView({ block: 'center' }); return; }
+            void save('create', { room, starts: f.get('starts') + ':00+07:00', customer: f.get('customer'), phone: f.get('phone'), note: f.get('note') });
+          }}
+        >
+          <div>
+            <h2>Báo dẫn khách · {label}</h2>
+            <p>{ctv ? 'Sau khi lưu, hệ thống tự động gửi ticket lên nhóm Telegram để Saler xác nhận dẫn khách.' : 'Thông tin lịch dẫn phòng được ghi nhận trên hệ thống.'}</p>
+          </div>
+          <div className={s.formGrid}>
+            <label>Thời gian hẹn (giờ Việt Nam) *<input name="starts" type="datetime-local" required /></label>
+            <label>Tên khách hàng *<input name="customer" autoComplete="off" maxLength={120} required /></label>
+            <label>Số điện thoại khách *<input name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="0912345678 hoặc +44 7911 123456" maxLength={24} required /></label>
+            <label className={s.formFull}>Ghi chú thêm<textarea name="note" rows={2} maxLength={500} /></label>
+          </div>
+          <div className={s.formActions}>
+            <button type="submit" className={s.btnPrimary} disabled={busy}>Lưu lịch dẫn</button>
+            <button type="button" className={s.btnOutline} disabled={busy} onClick={() => add(false)}>Đóng</button>
+          </div>
         </form>
       )}
 
-      {(saler || admin) && pendingTickets.length > 0 && (
-        <section style={{ margin: '16px 0', padding: 14, border: '2px solid #f28522', borderRadius: 12 }}>
-          <h2>Ticket chờ Saler xác nhận dẫn ({pendingTickets.length})</h2>
-          {pendingTickets.map(v => (
-            <article key={v.id} id={'ticket-' + v.id} tabIndex={-1} style={ticket === v.id ? { outline: '2px solid #142033', padding: 8, borderRadius: 8 } : { padding: 8 }}>
-              <strong>{v.visit_code || visitCode(v.id)} · {v.room} · {vn(v.starts).replace('T', ' ')} (VN)</strong>
-              <p>CTV: <b>{v.ctv_name || v.owner}</b> · Khách: <b>{v.customer}</b> · SĐT: {v.phone ? <a href={'tel:' + v.phone}>{v.phone}</a> : '—'}</p>
-              {v.note && <p>Ghi chú: {v.note}</p>}
-              {saler && <button type="button" disabled={busy} onClick={() => void save('claim', { id: v.id })}>Xác nhận nhận dẫn</button>}
-            </article>
+      <section className={s.toolbar} aria-label="Tìm kiếm và lọc ticket">
+        <div className={s.searchWrap}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Tìm mã ticket, tên/mã phòng, tên hoặc SĐT khách, CTV, Saler…"
+            aria-label="Tìm kiếm ticket lịch dẫn"
+          />
+          {query && (
+            <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setQuery('')} style={{ background: 'none', border: 0, cursor: 'pointer', padding: 4 }}>
+              <X size={15} />
+            </button>
+          )}
+        </div>
+        <div className={s.tabs} role="tablist" aria-label="Trạng thái lịch dẫn">
+          {[
+            ['all', 'Tất cả'],
+            ['pending_claim', 'Chờ nhận'],
+            ['claimed', 'Đang dẫn'],
+            ['visited_no_deal', 'Chưa chốt'],
+            ['closed', 'Chốt thành công'],
+            ['cancelled', 'Đã hủy'],
+          ].map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={filter === k}
+              className={`${s.tab} ${filter === k ? s.tabActive : ''}`}
+              onClick={() => setFilter(k)}
+            >
+              {lbl} ({counts[k] ?? 0})
+            </button>
           ))}
-        </section>
-      )}
+        </div>
+      </section>
 
-      {admin && (
-        <section>
-          <h2>Cộng tác viên ({ctvs.length}) &amp; Saler ({sellers.length})</h2>
-          <details><summary>Danh sách tài khoản CTV &amp; Saler</summary>
-            {data.people.map(p => <p key={p.id}>{p.name} · {p.code} · {p.role}{!p.active ? ' (Đã khóa)' : ''}</p>)}
-          </details>
-        </section>
-      )}
+      <section className={s.tableCard} aria-label="Bảng danh sách ticket lịch dẫn phòng">
+        {!listRows.length ? (
+          <div className={s.empty}>Chưa có ticket lịch dẫn nào phù hợp bộ lọc hiện tại.</div>
+        ) : (
+          <div className={s.tableWrap}>
+            <table className={s.table}>
+              <thead>
+                <tr>
+                  <th>Ticket &amp; Nguồn</th>
+                  <th>Phòng dẫn</th>
+                  <th>Thời gian hẹn</th>
+                  <th>Khách hàng</th>
+                  <th>Người đảm nhiệm</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listRows.map(v => {
+                  const st = v.status ?? (v.cancelled ? 'cancelled' : 'claimed');
+                  const dt = formatVnDate(v.starts);
+                  const badgeClass = s[`st_${st}` as keyof typeof s] || s.st_claimed;
+                  const rowClasses = [
+                    st === 'pending_claim' ? s.rowPending : '',
+                    ticket === v.id ? s.rowHighlight : '',
+                  ].filter(Boolean).join(' ');
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
-        {[['all', 'Tất cả'], ['pending_claim', 'Chờ nhận'], ['claimed', 'Đang dẫn'], ['visited_no_deal', 'Đã dẫn · chưa chốt'], ['closed', 'Chốt thành công'], ['cancelled', 'Đã hủy']].map(([k, lbl]) => (
-          <button key={k} type="button" onClick={() => setFilter(k)} style={{ fontWeight: filter === k ? 700 : 400 }}>{lbl}</button>
-        ))}
-      </div>
+                  return (
+                    <tr key={v.id} id={'ticket-' + v.id} tabIndex={-1} className={rowClasses || undefined}>
+                      <td>
+                        <span className={s.codePill}>{v.visit_code || visitCode(v.id)}</span>
+                        <span className={s.subLine}>
+                          {v.visit_source === 'ctv_referral' ? `CTV: ${v.ctv_name || v.owner}` : 'Saler trực tiếp'}
+                        </span>
+                        <span className={s.subLine}>{deliveryLabel[v.delivery] ?? v.delivery}</span>
+                      </td>
 
-      <h2>Danh sách lịch dẫn ({listRows.length})</h2>
-      {!listRows.length && <p>Chưa có lịch dẫn phòng phù hợp.</p>}
-      {listRows.map(v => {
-        const st = v.status ?? (v.cancelled ? 'cancelled' : 'claimed');
-        return (
-          <article key={v.id} id={'ticket-' + v.id} tabIndex={-1} style={ticket === v.id ? { outline: '2px solid #f28522', padding: 8 } : undefined}>
-            <strong>{v.visit_code || visitCode(v.id)} · {visitStatusLabel[st] ?? st} · {v.room} · {vn(v.starts).replace('T', ' ')} (VN)</strong>
-            <p>Nguồn: {v.visit_source === 'ctv_referral' ? 'CTV (' + (v.ctv_name || v.owner) + ')' : 'Saler trực tiếp'} · Saler dẫn: <b>{v.saler_name ? `${v.saler_name} (${v.saler_code})` : 'Chờ Saler nhận'}</b></p>
-            {(v.customer || v.phone) && <p>Khách: <b>{v.customer}</b> · SĐT: {v.phone ? <a href={'tel:' + v.phone}>{v.phone}</a> : '—'}{v.note ? <><br />Ghi chú: {v.note}</> : null}</p>}
-            {v.outcome_note && <p>Kết quả dẫn: {v.outcome_note}</p>}
-            <p>Telegram · {deliveryLabel[v.delivery] ?? v.delivery}</p>
+                      <td>
+                        <span className={s.roomTitle}>{v.room}</span>
+                        {v.real_address && <span className={s.subLine}>{v.real_address}</span>}
+                      </td>
 
-            {(saler || admin) && st === 'claimed' && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-                <Link href={`/finance/deposit?visit=${v.id}`}>Chốt phòng &amp; Khai báo cọc →</Link>
-                <button type="button" disabled={busy} onClick={() => { setOutcomeId(v.id); setOutcomeNote(''); }}>Báo đã dẫn (chưa chốt)</button>
-              </div>
-            )}
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <strong>{dt.date}</strong>
+                        <span className={s.subLine}>{dt.time} (VN)</span>
+                      </td>
 
-            {outcomeId === v.id && (
-              <div style={{ marginTop: 8 }}>
-                <textarea placeholder="Ghi chú lý do khách chưa chốt..." value={outcomeNote} onChange={e => setOutcomeNote(e.target.value)} maxLength={1000} />
-                <button type="button" disabled={busy} onClick={() => void save('outcome', { id: v.id, note: outcomeNote })}>Lưu kết quả</button>{' '}
-                <button type="button" onClick={() => setOutcomeId(null)}>Đóng</button>
-              </div>
-            )}
+                      <td>
+                        <strong>{v.customer || '—'}</strong>
+                        {v.phone && (
+                          <div>
+                            <a href={'tel:' + v.phone} className={s.phoneLink}>
+                              <Phone size={12} /> {v.phone}
+                            </a>
+                          </div>
+                        )}
+                        {v.note && <span className={s.subLine}>Ghi chú: {v.note}</span>}
+                      </td>
 
-            {admin && !['closed', 'cancelled'].includes(st) && (
-              <form onSubmit={e => { e.preventDefault(); const sid = String(new FormData(e.currentTarget).get('saler_id') || ''); if (sid) void save('reassign', { id: v.id, saler_id: sid }); }} style={{ marginTop: 6 }}>
-                <select name="saler_id" defaultValue={v.saler_id ?? ''} required>
-                  <option value="" disabled>Điều phối Saler...</option>
-                  {sellers.map(x => <option key={x.id} value={x.id}>{x.name} · {x.code}</option>)}
-                </select>{' '}
-                <button disabled={busy}>Giao Saler</button>
-              </form>
-            )}
+                      <td>
+                        {v.saler_name ? (
+                          <>
+                            <strong>{v.saler_name}</strong>
+                            {v.saler_code && <span className={s.subLine}>{v.saler_code}</span>}
+                          </>
+                        ) : (
+                          <span className={`${s.badge} ${s.st_pending_claim}`}>Chờ Saler nhận</span>
+                        )}
 
-            {v.mine && !['closed', 'cancelled'].includes(st) && (
-              <div style={{ marginTop: 6 }}>
-                <button disabled={busy || adding} onClick={() => { if (confirm('Hủy lịch dẫn phòng này?')) void save('cancel', { id: v.id }); }}>Hủy lịch</button>
-              </div>
-            )}
-          </article>
-        );
-      })}
+                        {admin && !['closed', 'cancelled'].includes(st) && (
+                          <form
+                            className={s.reassignRow}
+                            onSubmit={e => {
+                              e.preventDefault();
+                              const sid = String(new FormData(e.currentTarget).get('saler_id') || '');
+                              if (sid) void save('reassign', { id: v.id, saler_id: sid });
+                            }}
+                          >
+                            <select name="saler_id" defaultValue={v.saler_id ?? ''} required aria-label="Điều phối Saler">
+                              <option value="" disabled>Giao Saler…</option>
+                              {sellers.map(x => <option key={x.id} value={x.id}>{x.name} ({x.code})</option>)}
+                            </select>
+                            <button type="submit" className={s.btnSmall} disabled={busy}>Giao</button>
+                          </form>
+                        )}
+                      </td>
+
+                      <td>
+                        <span className={`${s.badge} ${badgeClass}`}>{visitStatusLabel[st] ?? st}</span>
+                        {v.outcome_note && <span className={s.subLine}>{v.outcome_note}</span>}
+                      </td>
+
+                      <td>
+                        <div className={s.actionCol}>
+                          {saler && st === 'pending_claim' && (
+                            <button type="button" className={s.btnPrimary} disabled={busy} onClick={() => void save('claim', { id: v.id })}>
+                              <Check size={14} /> Nhận dẫn
+                            </button>
+                          )}
+
+                          {(saler || admin) && st === 'claimed' && (
+                            <>
+                              <Link href={`/finance/deposit?visit=${v.id}`} className={s.btnNavy}>
+                                Chốt &amp; Báo cọc →
+                              </Link>
+                              <button
+                                type="button"
+                                className={s.btnOutline}
+                                disabled={busy}
+                                onClick={() => { setOutcomeId(v.id); setOutcomeNote(''); }}
+                              >
+                                Chưa chốt
+                              </button>
+                            </>
+                          )}
+
+                          {st === 'closed' && v.deposit_id && (
+                            <Link href={`/finance/deposit?id=${encodeURIComponent(v.deposit_id)}`} className={s.btnOutline}>
+                              Xem phiếu cọc →
+                            </Link>
+                          )}
+
+                          {v.mine && !['closed', 'cancelled'].includes(st) && (
+                            <button
+                              type="button"
+                              className={s.btnDanger}
+                              disabled={busy || adding}
+                              onClick={() => { if (confirm('Hủy lịch dẫn phòng này?')) void save('cancel', { id: v.id }); }}
+                            >
+                              Hủy lịch
+                            </button>
+                          )}
+
+                          {outcomeId === v.id && (
+                            <div className={s.outcomeBox}>
+                              <textarea
+                                rows={2}
+                                placeholder="Lý do khách chưa chốt…"
+                                value={outcomeNote}
+                                onChange={e => setOutcomeNote(e.target.value)}
+                                maxLength={1000}
+                              />
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <button type="button" className={s.btnPrimary} disabled={busy} onClick={() => void save('outcome', { id: v.id, note: outcomeNote })}>
+                                  Lưu
+                                </button>
+                                <button type="button" className={s.btnOutline} onClick={() => setOutcomeId(null)}>
+                                  Đóng
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

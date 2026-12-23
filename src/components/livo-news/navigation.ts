@@ -29,6 +29,7 @@ const catalog: Group[] = [
     links: [
       { href: "/employees/premium", label: "Nhân sự & CTV", symbol: "◎", keywords: "tài khoản level" },
       { href: "/rooms/deletion", label: "Yêu cầu xóa / Thùng rác", symbol: "▧" },
+      { href: "/admin/telegram", label: "Bot Telegram", symbol: "✈", keywords: "telegram nhóm ticket mẫu tin nhắn", admin: true, searchOnly: true },
       { href: "/admin/appearance", label: "Giao diện hệ thống", symbol: "◈", admin: true, searchOnly: true },
     ],
   },

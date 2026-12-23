@@ -39,6 +39,11 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
     const val = upstream.headers.get(name);
     if (val) outHeaders.set(name, val);
   }
+  const ct = upstream.headers.get("content-type") || "";
+  if (ct.includes("text/event-stream")) {
+    outHeaders.set("cache-control", "no-cache, no-transform");
+    outHeaders.set("x-accel-buffering", "no");
+  }
   const setCookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
   if (setCookies.length > 0) {
     for (const c of setCookies) outHeaders.append("set-cookie", c);

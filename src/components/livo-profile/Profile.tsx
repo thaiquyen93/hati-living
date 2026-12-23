@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link';
 import { Camera, UserRound, ArrowLeft, Save, LockKeyhole, ShieldCheck, ChevronRight, LogOut } from 'lucide-react';
 import { apiFetch, apiUpload, type AuthActor } from '@/lib/api-client';
+import { TelegramConnectCard } from '@/components/livo-notifications/TelegramConnectCard';
 import css from './profile.module.css';
 
 const EVENT = 'livo-profile-updated';
@@ -218,6 +219,7 @@ export default function ProfilePage() {
               <label className={css.field}>Số điện thoại<input type="tel" maxLength={24} value={phone} onChange={e => setPhone(e.target.value)} autoComplete="tel" disabled={busy} /></label>
               <button type="button" className={css.primary} disabled={busy} onClick={() => void savePhone()}><Save size={16} /> Lưu thông tin</button>
             </section>
+            <TelegramConnectCard variant="full" />
             <section id="profile-security" className={css.card}>
               <div className={css.sectionHead}><span className={css.sectionIcon}><LockKeyhole size={22} /></span><div><h2>Bảo mật tài khoản</h2><p>Đổi mật khẩu tài khoản đang đăng nhập.</p></div></div>
               <form onSubmit={e => { e.preventDefault(); void changePassword(); }}>

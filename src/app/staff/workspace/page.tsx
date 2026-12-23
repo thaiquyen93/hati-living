@@ -2,11 +2,13 @@
 import HatiDirectImage from 'next/image';
 import { ProfileAvatar } from '@/components/livo-profile/Profile';
 import { StaffNav } from '@/components/livo-staff/StaffNavigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Award, Bell, Building2, LogOut, Users, Wallet, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Award, Bell, Building2, LogOut, Search, Users, Wallet, X } from 'lucide-react';
 import { apiFetch, clearAuthCache, type AuthActor } from '@/lib/api-client';
 import { NotificationBell } from '@/components/livo-notifications/NotificationCenter';
+import { TelegramConnectCard } from '@/components/livo-notifications/TelegramConnectCard';
 import { useSeason } from '@/components/livo-season/useSeason';
 import { LivoSmartLoading, LivoAccessError } from '@/components/livo-v47/SmartExperience';
 import StaffWelcome from './StaffWelcome';
@@ -24,6 +26,7 @@ const menus = [
 ] as const;
 
 export default function StaffWorkspaceHome() {
+  const router = useRouter();
   const season = useSeason();
   const [access, setAccess] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -33,6 +36,7 @@ export default function StaffWorkspaceHome() {
   const [role, setRole] = useState<string>('');
   const [userId, setUserId] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [headerQuery, setHeaderQuery] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
 
   const load = useCallback(async () => {
@@ -72,10 +76,16 @@ export default function StaffWorkspaceHome() {
       : <LivoAccessError message={error} onRetry={() => void load()} />;
   }
 
+  function handleQuickSearch(e: FormEvent) {
+    e.preventDefault();
+    const q = headerQuery.trim();
+    router.push(q ? `/staff/rooms?q=${encodeURIComponent(q)}` : '/staff/rooms');
+  }
+
   return (
     <main className={`${s.shell} livo-season-staff`} data-livo-season={season}>
       <header className={s.header}>
-        <Link href="/staff/workspace">
+        <Link href="/staff/workspace" className={s.brandLink}>
           <HatiDirectImage
             unoptimized
             width={1}
@@ -87,23 +97,47 @@ export default function StaffWorkspaceHome() {
             src="/livo-staff-premium/logo.webp"
             alt="HATI LIVING"
           />
+          <span className={s.brandText}>
+            <strong>HATI <em>LIVING</em></strong>
+            <small>Không gian Saler</small>
+          </span>
         </Link>
+
+        <form className={s.headerSearch} onSubmit={handleQuickSearch} role="search" aria-label="Tìm phòng nhanh">
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            value={headerQuery}
+            onChange={e => setHeaderQuery(e.target.value)}
+            placeholder="Tìm nhanh phòng, mã phòng, khu vực…"
+            aria-label="Tìm nhanh phòng"
+          />
+          <button type="submit">Tìm phòng</button>
+        </form>
+
         <div className={s.headerActions}>
           <NotificationBell />
-          <Link href="/profile" className={premium.avatar} aria-label="HATI PROFILE – Hồ sơ cá nhân" title={profileName || 'HATI PROFILE'}>
-            <ProfileAvatar
-              size={32}
-              fallback={
-                profileName.trim()
-                  ? Array.from(profileName.trim().split(/\s+/).slice(-1)[0] || '?')[0]?.toLocaleUpperCase('vi-VN')
-                  : <Users size={19} />
-              }
-            />
+          <Link href="/profile" className={s.profileChip} aria-label="HATI PROFILE – Hồ sơ cá nhân" title={profileName || 'HATI PROFILE'}>
+            <span className={premium.avatar}>
+              <ProfileAvatar
+                size={32}
+                fallback={
+                  profileName.trim()
+                    ? Array.from(profileName.trim().split(/\s+/).slice(-1)[0] || '?')[0]?.toLocaleUpperCase('vi-VN')
+                    : <Users size={19} />
+                }
+              />
+            </span>
+            <span className={s.profileMeta}>
+              <strong>{profileName || 'Hồ sơ cá nhân'}</strong>
+              <small>{role === 'admin' ? 'Quản trị viên' : 'Saler'}</small>
+            </span>
           </Link>
         </div>
       </header>
 
       <StaffWelcome identity={userId} fullName={profileName} role={role} />
+      <TelegramConnectCard variant="compact" />
       <StaffNotifications />
 
       {notice && <p className={s.notice} role="status">{notice}</p>}

@@ -149,6 +149,8 @@ public class AuthService {
         m.put("active", user.isActive());
         m.put("mustChangePassword", user.isMustChangePassword());
         m.put("hasAvatar", user.getAvatarPath() != null && !user.getAvatarPath().isBlank());
+        m.put("telegramLinked", user.getTelegramUserId() != null);
+        m.put("telegramUsername", user.getTelegramUsername());
         m.put("permissions", parsePermissions(user.getPermissionsJson()));
         StaffProfileEntity profile = profileRepo.findById(user.getId()).orElse(null);
         if (profile != null) {

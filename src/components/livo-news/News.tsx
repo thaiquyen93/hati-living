@@ -1,7 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { X } from 'lucide-react';
 import { apiFetch, apiUpload } from '@/lib/api-client';
+import { BannerManager } from './BannerManager';
 import './news.css';
 
 type Area = 'home' | 'bell' | 'workspace' | 'popup';
@@ -25,7 +28,9 @@ type ShowcaseSlide = {
   href: string;
   cta: string;
   imageUrl?: string | null;
+  images: string[];
   theme?: string;
+  postId?: string;
 };
 
 export function useNews(area: Area | 'all', admin = false) {
@@ -77,6 +82,8 @@ export function NewsBanner() {
   const { items, role, loading, error, refresh } = useNews('home');
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [index, setIndex] = useState(0);
+  const [popupSlide, setPopupSlide] = useState<ShowcaseSlide | null>(null);
+  const popupRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -86,27 +93,47 @@ export function NewsBanner() {
     return () => { alive = false; };
   }, []);
 
+  useEffect(() => {
+    const d = popupRef.current;
+    if (!d) return;
+    if (popupSlide && !d.open) d.showModal();
+    else if (!popupSlide && d.open) d.close();
+  }, [popupSlide]);
+
   const slides: ShowcaseSlide[] = [
     ...banners.map(b => ({
       key: `banner-${b.id}`,
       eyebrow: b.badge || 'BANNER PROMOTE · HATI LIVING',
       title: b.title,
       body: b.subtitle || '',
-      href: b.cta_href || '/staff/workspace',
-      cta: b.cta_label || 'Xem ngay',
+      href: b.cta_href || '',
+      cta: b.cta_label || 'Xem nội dung',
       imageUrl: b.image_url,
+      images: b.image_url ? [b.image_url] : [],
       theme: b.bg_theme,
     })),
     ...items.slice(0, 12).map(p => ({
       key: `news-${p.id}`,
-      eyebrow: p.kind === 'honor' ? 'HATI HONORS · VINH DANH' : 'HATI NEWS · BẢN TIN',
+      eyebrow: p.kind === 'honor' ? 'HATI HONORS · VINH DANH' : 'HATI NEWS · BẢN TIN CÔNG TY',
       title: p.title,
-      body: p.layout === 'image' ? '' : p.body,
-      href: `/news?id=${p.id}`,
-      cta: 'Xem chi tiết →',
+      body: p.body || '',
+      href: '',
+      cta: 'Xem chi tiết',
       imageUrl: p.images?.[0] ?? null,
+      images: p.images ?? [],
+      postId: p.id,
     })),
   ];
+
+  function openSlidePopup(target: ShowcaseSlide) {
+    setPopupSlide(target);
+    if (target.postId) {
+      void apiFetch(`/api/v1/news/${encodeURIComponent(target.postId)}/ack`, {
+        method: 'POST',
+        body: JSON.stringify({ popup: false }),
+      }).catch(() => {});
+    }
+  }
 
   const slide = slides[Math.min(index, Math.max(0, slides.length - 1))];
 
@@ -121,8 +148,8 @@ export function NewsBanner() {
           </p>
         </div>
         <div className="lnews-empty-actions">
-          <Link href="/news?admin=1" className="lnews-cta-primary">+ Đăng tin / Upload ảnh</Link>
-          <Link href="/admin/banners" className="lnews-cta-secondary">Upload Banner Promote</Link>
+          <Link href="/news?admin=1" className="lnews-cta-primary">+ Đăng tin / Ảnh</Link>
+          <Link href="/news?tab=banners" className="lnews-cta-secondary">Quản lý Banner</Link>
           {error && <button type="button" onClick={() => void refresh()}>Thử lại</button>}
         </div>
       </section>
@@ -134,10 +161,14 @@ export function NewsBanner() {
       {role === 'admin' && (
         <div className="lnews-banner-quick">
           <Link href="/news?admin=1">+ Đăng tin / Ảnh</Link>
-          <Link href="/admin/banners">Banner Promote</Link>
+          <Link href="/news?tab=banners">Quản lý Banner</Link>
         </div>
       )}
-      <div className={`lnews-slide lnews-showcase ${slide.theme ? `lnews-theme-${slide.theme}` : ''}`}>
+      <div
+        className={`lnews-slide lnews-showcase ${slide.theme ? `lnews-theme-${slide.theme}` : ''}`}
+        style={{ cursor: 'pointer' }}
+        onClick={() => openSlidePopup(slide)}
+      >
         {slide.imageUrl && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -149,7 +180,17 @@ export function NewsBanner() {
           <small>{slide.eyebrow}</small>
           <h3>{slide.title}</h3>
           {slide.body && <p>{slide.body}</p>}
-          <Link href={slide.href} className="lnews-cta-primary">{slide.cta}</Link>
+          <button
+            type="button"
+            className="lnews-cta-primary"
+            style={{ border: 0, cursor: 'pointer' }}
+            onClick={e => {
+              e.stopPropagation();
+              openSlidePopup(slide);
+            }}
+          >
+            {slide.cta} →
+          </button>
         </div>
       </div>
       {slides.length > 1 && (
@@ -159,6 +200,54 @@ export function NewsBanner() {
           <button type="button" aria-label="Slide tiếp" onClick={() => setIndex(i => (i + 1) % slides.length)}>›</button>
         </div>
       )}
+
+      <dialog
+        ref={popupRef}
+        className="lnews-popup-dialog"
+        aria-label={popupSlide?.title || 'Chi tiết thông báo công ty'}
+        onClose={() => setPopupSlide(null)}
+        onClick={e => {
+          if (e.target === popupRef.current) setPopupSlide(null);
+        }}
+      >
+        {popupSlide && (
+          <div className="lnews-popup-inner">
+            <div className="lnews-popup-head">
+              <div>
+                <small>{popupSlide.eyebrow}</small>
+                <h2>{popupSlide.title}</h2>
+              </div>
+              <button
+                type="button"
+                className="lnews-popup-close"
+                aria-label="Đóng thông báo"
+                onClick={() => setPopupSlide(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            {popupSlide.images.length > 0 && (
+              <div className="lnews-popup-images">
+                {popupSlide.images.map((src, idx) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img key={src + idx} src={src} alt={`${popupSlide.title} - ảnh ${idx + 1}`} />
+                ))}
+              </div>
+            )}
+            <p className="lnews-popup-body">
+              {popupSlide.body || 'Không có mô tả chi tiết bổ sung.'}
+            </p>
+            <div className="lnews-popup-foot">
+              {popupSlide.href && !popupSlide.href.startsWith('/news') && (
+                <Link href={popupSlide.href} onClick={() => setPopupSlide(null)}>
+                  {popupSlide.cta || 'Mở liên kết'} →
+                </Link>
+              )}
+              <button type="button" onClick={() => setPopupSlide(null)}>Đóng</button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </section>
   );
 }
@@ -190,8 +279,10 @@ export function ExecutiveRail({ role }: { role: Role | string | null; management
 }
 
 export function NewsPage() {
-  const [adminMode, setAdminMode] = useState(false);
-  const { items, role, error, loading, refresh } = useNews('all', adminMode);
+  const searchParams = useSearchParams();
+  const { items, role, error, loading, refresh } = useNews('all', true);
+  const [tab, setTab] = useState<'news' | 'banners'>('news');
+  const [bannerCount, setBannerCount] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -203,11 +294,15 @@ export function NewsPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('id');
-    if (id) setSelectedId(id);
-    if (params.get('admin') === '1') setAdminMode(true);
-  }, []);
+    const id = searchParams.get('id') || '';
+    const requestedTab = searchParams.get('tab');
+    setSelectedId(id);
+    if (requestedTab === 'banners') {
+      setTab('banners');
+    } else if (requestedTab === 'news' || id || searchParams.get('admin') === '1') {
+      setTab('news');
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -302,98 +397,137 @@ export function NewsPage() {
   }
 
   const selected = items.find(x => x.id === selectedId);
+  const isAdmin = role === 'admin';
+  const showBannerTab = isAdmin && tab === 'banners';
+
   return (
     <main className="lnews lnews-page">
-      <header>
-        <Link href="/">← Trang chủ</Link>
-        <h1>HATI NEWS</h1>
-        {role === 'admin' && <Link href="/admin/banners">Quản lý Banner Promote →</Link>}
-      </header>
-      {loading && <p>Đang tải…</p>}
-      {error && <p role="alert">{error}</p>}
-      {role === 'admin' && (
-        <section className="lnews-editor">
-          <h2>Đăng bản tin / ảnh mới</h2>
-          <form onSubmit={publish} style={{ display: 'grid', gap: 10 }}>
-            <label>Tiêu đề *<input required value={title} onChange={e => setTitle(e.target.value)} /></label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <label>Loại bản tin
-                <select value={kind} onChange={e => setKind(e.target.value as 'news' | 'honor')}>
-                  <option value="news">Bản tin nội bộ</option>
-                  <option value="honor">Vinh danh</option>
-                </select>
-              </label>
-              <label>Kiểu hiển thị
-                <select value={layout} onChange={e => setLayout(e.target.value as 'mixed' | 'image' | 'text')}>
-                  <option value="mixed">Ảnh + nội dung</option>
-                  <option value="image">Chỉ ảnh / Banner</option>
-                  <option value="text">Chỉ văn bản</option>
-                </select>
-              </label>
-            </div>
-            <label>Nội dung<textarea required={layout !== 'image'} rows={4} value={body} onChange={e => setBody(e.target.value)} /></label>
-            <div>
-              <label>Ảnh đính kèm / Banner bản tin (JPG, PNG, WEBP)
-                <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={e => void handleUploadImage(e)} />
-              </label>
-              {images.length > 0 && (
-                <div className="lnews-photos" style={{ marginTop: 8 }}>
-                  {images.map((src, idx) => (
-                    <div key={src + idx} style={{ position: 'relative' }}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt={`Ảnh ${idx + 1}`} />
-                      <button
-                        type="button"
-                        onClick={() => setImages(prev => prev.filter((_, i) => i !== idx))}
-                        style={{ marginTop: 4, padding: '4px 8px', fontSize: 12 }}
-                      >
-                        Gỡ ảnh
-                      </button>
+      <section className="lnews-page-hero">
+        <div>
+          <small>HATI LIVING · TRUYỀN THÔNG NỘI BỘ</small>
+          <h1>{isAdmin ? 'Bản tin & Quản lý Banner' : 'HATI NEWS · Bản tin nội bộ'}</h1>
+          <p>
+            {isAdmin
+              ? 'Đăng bản tin, vinh danh và cấu hình banner hiển thị ở đầu trang Staff / Điều hành trên cùng một trang.'
+              : 'Cập nhật tin tức nội bộ, thông báo và bảng vinh danh của HATI Living.'}
+          </p>
+        </div>
+      </section>
+
+      {isAdmin && (
+        <div className="lnews-tabs" role="tablist" aria-label="Chức năng bản tin và banner">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!showBannerTab}
+            className={!showBannerTab ? 'is-active' : ''}
+            onClick={() => setTab('news')}
+          >
+            Đăng bản tin ({items.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showBannerTab}
+            className={showBannerTab ? 'is-active' : ''}
+            onClick={() => setTab('banners')}
+          >
+            Quản lý Banner{bannerCount !== null ? ` (${bannerCount})` : ''}
+          </button>
+        </div>
+      )}
+
+      {showBannerTab ? (
+        <BannerManager onCountChange={setBannerCount} />
+      ) : (
+        <>
+          {loading && <p>Đang tải…</p>}
+          {error && <p role="alert">{error}</p>}
+          {isAdmin && (
+            <section className="lnews-editor">
+              <h2>Đăng bản tin / ảnh mới</h2>
+              <form onSubmit={publish} style={{ display: 'grid', gap: 10 }}>
+                <label>Tiêu đề *<input required value={title} onChange={e => setTitle(e.target.value)} /></label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <label>Loại bản tin
+                    <select value={kind} onChange={e => setKind(e.target.value as 'news' | 'honor')}>
+                      <option value="news">Bản tin nội bộ</option>
+                      <option value="honor">Vinh danh</option>
+                    </select>
+                  </label>
+                  <label>Kiểu hiển thị
+                    <select value={layout} onChange={e => setLayout(e.target.value as 'mixed' | 'image' | 'text')}>
+                      <option value="mixed">Ảnh + nội dung</option>
+                      <option value="image">Chỉ ảnh / Banner</option>
+                      <option value="text">Chỉ văn bản</option>
+                    </select>
+                  </label>
+                </div>
+                <label>Nội dung<textarea required={layout !== 'image'} rows={4} value={body} onChange={e => setBody(e.target.value)} /></label>
+                <div>
+                  <label>Ảnh đính kèm / Banner bản tin (JPG, PNG, WEBP)
+                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={busy} onChange={e => void handleUploadImage(e)} />
+                  </label>
+                  {images.length > 0 && (
+                    <div className="lnews-photos" style={{ marginTop: 8 }}>
+                      {images.map((src, idx) => (
+                        <div key={src + idx} style={{ position: 'relative' }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={src} alt={`Ảnh ${idx + 1}`} />
+                          <button
+                            type="button"
+                            onClick={() => setImages(prev => prev.filter((_, i) => i !== idx))}
+                            style={{ marginTop: 4, padding: '4px 8px', fontSize: 12 }}
+                          >
+                            Gỡ ảnh
+                          </button>
+                        </div>
+                      ))}
                     </div>
+                  )}
+                </div>
+                <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <input type="checkbox" checked={pinned} onChange={e => setPinned(e.target.checked)} style={{ width: 16, height: 16 }} />
+                  Ghim lên đầu
+                </label>
+                <button type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : 'Đăng bản tin'}</button>
+              </form>
+              {status && <p role="status">{status}</p>}
+            </section>
+          )}
+          {selected && (
+            <article className="lnews-detail">
+              <small>{selected.kind === 'honor' ? '🏆 VINH DANH' : 'BẢN TIN'}{selected.pinned ? ' · GHIM' : ''}</small>
+              <h2>{selected.title}</h2>
+              {selected.images && selected.images.length > 0 && (
+                <div className="lnews-photos" style={{ margin: '10px 0' }}>
+                  {selected.images.map((src, idx) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={src + idx} src={src} alt={selected.title} />
                   ))}
                 </div>
               )}
-            </div>
-            <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <input type="checkbox" checked={pinned} onChange={e => setPinned(e.target.checked)} style={{ width: 16, height: 16 }} />
-              Ghim lên đầu
-            </label>
-            <button type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : 'Đăng bản tin'}</button>
-          </form>
-          {status && <p role="status">{status}</p>}
-        </section>
-      )}
-      {selected && (
-        <article className="lnews-detail">
-          <small>{selected.kind === 'honor' ? '🏆 VINH DANH' : 'BẢN TIN'}{selected.pinned ? ' · GHIM' : ''}</small>
-          <h2>{selected.title}</h2>
-          {selected.images && selected.images.length > 0 && (
-            <div className="lnews-photos" style={{ margin: '10px 0' }}>
-              {selected.images.map((src, idx) => (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img key={src + idx} src={src} alt={selected.title} />
-              ))}
-            </div>
+              <p className="lnews-copy">{selected.body}</p>
+            </article>
           )}
-          <p className="lnews-copy">{selected.body}</p>
-        </article>
+          <section>
+            {items.map(p => (
+              <div key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+                <button type="button" className="lnews-entry" style={{ flex: 1, margin: 0 }} onClick={() => setSelectedId(p.id)}>
+                  {p.pinned ? '📌 ' : ''}{p.kind === 'honor' ? '🏆 ' : ''}{p.title}{p.image_count > 0 ? ` 🖼 (${p.image_count})` : ''}{!p.enabled ? ' (Đang ẩn)' : ''}<span>›</span>
+                </button>
+                {isAdmin && (
+                  <>
+                    <button type="button" disabled={busy} onClick={() => void togglePost(p, { pinned: !p.pinned })}>{p.pinned ? 'Bỏ ghim' : 'Ghim'}</button>
+                    <button type="button" disabled={busy} onClick={() => void togglePost(p, { enabled: !p.enabled })}>{p.enabled ? 'Ẩn' : 'Hiện'}</button>
+                    <button type="button" disabled={busy} onClick={() => void removePost(p)} style={{ color: '#b42318' }}>Xóa</button>
+                  </>
+                )}
+              </div>
+            ))}
+          </section>
+        </>
       )}
-      <section>
-        {items.map(p => (
-          <div key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-            <button type="button" className="lnews-entry" style={{ flex: 1, margin: 0 }} onClick={() => setSelectedId(p.id)}>
-              {p.pinned ? '📌 ' : ''}{p.kind === 'honor' ? '🏆 ' : ''}{p.title}{p.image_count > 0 ? ` 🖼 (${p.image_count})` : ''}{!p.enabled ? ' (Đang ẩn)' : ''}<span>›</span>
-            </button>
-            {role === 'admin' && (
-              <>
-                <button type="button" disabled={busy} onClick={() => void togglePost(p, { pinned: !p.pinned })}>{p.pinned ? 'Bỏ ghim' : 'Ghim'}</button>
-                <button type="button" disabled={busy} onClick={() => void togglePost(p, { enabled: !p.enabled })}>{p.enabled ? 'Ẩn' : 'Hiện'}</button>
-                <button type="button" disabled={busy} onClick={() => void removePost(p)} style={{ color: '#b42318' }}>Xóa</button>
-              </>
-            )}
-          </div>
-        ))}
-      </section>
     </main>
   );
 }

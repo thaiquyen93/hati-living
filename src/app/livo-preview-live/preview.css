@@ -23,8 +23,8 @@
 }
 
 .livo-premium-preview .premium-header {
-  background: linear-gradient(180deg, #142033 0%, #102c51 62%, #eaf1fa 100%);
-  padding: 16px 12px;
+  background: linear-gradient(180deg, #142033 0%, #102c51 100%);
+  padding: 14px 12px;
 }
 .livo-premium-preview .premium-header > div {
   margin-inline: auto;

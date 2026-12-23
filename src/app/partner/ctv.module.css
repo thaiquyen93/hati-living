@@ -150,7 +150,7 @@ a.stat:hover { background: #ffffff1a; }
 
 /* Bottom navigation */
 .bottomNav { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--border); box-shadow: 0 -6px 20px #0b22490d; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
-.bottomNavInner { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.bottomNavInner { max-width: 620px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .bottomNav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; border-radius: 12px; color: #475569 !important; font-size: 11px; font-weight: 700; text-decoration: none; }
 .bottomNav a svg { color: #64748b; }
 .bottomNav a[aria-current="page"] { color: var(--orange) !important; background: var(--orange-soft); }

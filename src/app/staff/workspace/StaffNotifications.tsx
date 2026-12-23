@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
-import { apiFetch } from '@/lib/api-client';
+import { Bell, Check, CheckCheck, RefreshCw } from 'lucide-react';
+import { ApiError, apiFetch } from '@/lib/api-client';
 import { vnTime } from '@/lib/hati-account.mjs';
 import s from './staff-banners.module.css';
 
@@ -13,6 +13,10 @@ type NotifItem = {
   href: string | null;
   read: boolean;
   created_at: string;
+  visit_id?: string | null;
+  visit_status?: string | null;
+  visit_code?: string | null;
+  visit_claimed_by?: string | null;
 };
 
 type NewsItem = {
@@ -31,6 +35,8 @@ export default function StaffNotifications() {
   const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [claimFeedback, setClaimFeedback] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,7 +57,54 @@ export default function StaffNotifications() {
 
   useEffect(() => {
     void load();
+    const onLive = () => { void load(); };
+    const onVisitUpdated = (ev: Event) => {
+      const d = (ev as CustomEvent<{ visit_id?: string; status?: string; saler_name?: string }>).detail;
+      if (!d?.visit_id) return;
+      setItems(prev => prev.map(x => (
+        x.visit_id === d.visit_id
+          ? { ...x, visit_status: d.status ?? x.visit_status, visit_claimed_by: d.saler_name ?? x.visit_claimed_by }
+          : x
+      )));
+    };
+    window.addEventListener('hati:notification', onLive);
+    window.addEventListener('hati:visit-updated', onVisitUpdated);
+    return () => {
+      window.removeEventListener('hati:notification', onLive);
+      window.removeEventListener('hati:visit-updated', onVisitUpdated);
+    };
   }, [load]);
+
+  async function claimTicket(it: NotifItem) {
+    if (!it.visit_id || claimingId) return;
+    setClaimingId(it.visit_id);
+    setClaimFeedback('');
+    try {
+      const res = await apiFetch<{ status: string; saler_name?: string; visit_code?: string }>(
+        `/api/v1/visits/${encodeURIComponent(it.visit_id)}/claim`,
+        { method: 'POST' }
+      );
+      setItems(prev => prev.map(x => (
+        x.visit_id === it.visit_id
+          ? { ...x, visit_status: res.status || 'claimed', visit_claimed_by: res.saler_name ?? x.visit_claimed_by }
+          : x
+      )));
+      window.dispatchEvent(new CustomEvent('hati:visit-updated', {
+        detail: { visit_id: it.visit_id, status: res.status || 'claimed', saler_name: res.saler_name },
+      }));
+      if (!it.read) void markOne(it.id);
+      setClaimFeedback(`Đã nhận dẫn ticket ${res.visit_code ?? it.visit_code ?? ''}!`);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'already_claimed') {
+        setClaimFeedback(e.message);
+        void load();
+      } else {
+        setClaimFeedback(e instanceof Error ? e.message : 'Không nhận được ticket.');
+      }
+    } finally {
+      setClaimingId(null);
+    }
+  }
 
   async function markOne(id: string) {
     try {
@@ -111,6 +164,7 @@ export default function StaffNotifications() {
           Bản tin nội bộ ({news.length})
         </button>
       </div>
+      {claimFeedback && <p style={{ margin: '6px 0 10px', fontSize: 13, fontWeight: 700, color: '#0f172a' }} role="status">{claimFeedback}</p>}
 
       {loading ? (
         <div className={s.emptyState}>Đang tải thông báo…</div>
@@ -166,9 +220,29 @@ export default function StaffNotifications() {
               <div className={s.notifBody}>
                 <strong>{it.title}</strong>
                 {it.body && <p>{it.body}</p>}
+                {it.visit_id && it.visit_status && (
+                  <small style={{ display: 'inline-block', marginRight: 8, fontWeight: 700, color: it.visit_status === 'pending_claim' ? '#c2410c' : '#15803d' }}>
+                    {it.visit_status === 'pending_claim'
+                      ? 'Chờ Saler nhận dẫn'
+                      : it.visit_status === 'claimed'
+                        ? (it.visit_claimed_by ? `Đã nhận · ${it.visit_claimed_by}` : 'Saler đã nhận dẫn')
+                        : it.visit_status}
+                  </small>
+                )}
                 <small>{vnTime(it.created_at)}</small>
               </div>
               <div className={s.notifMetaCol}>
+                {it.visit_id && it.visit_status === 'pending_claim' && (
+                  <button
+                    type="button"
+                    className={s.notifBtn}
+                    style={{ background: '#f28522', borderColor: '#f28522', color: '#fff' }}
+                    disabled={claimingId === it.visit_id}
+                    onClick={() => void claimTicket(it)}
+                  >
+                    <Check size={14} /> {claimingId === it.visit_id ? 'Đang nhận…' : 'Nhận dẫn'}
+                  </button>
+                )}
                 {it.href && (
                   <Link href={it.href} className={s.notifLink} onClick={() => { if (!it.read) void markOne(it.id); }}>
                     Chi tiết →

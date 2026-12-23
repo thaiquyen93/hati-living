@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, useRef, useCallback, type FormEvent } fro
 import Link from 'next/link';
 import { ReportVisitLink } from '@/components/hati-room/ReportVisitLink';
 import {
-  Bell, Building2, Heart, Share2, Flag, Copy, Download, Grid2X2, List, X, MapPin, Ruler, Award, Users, Wallet, LogOut,
+  Bell, Building2, CalendarPlus, Heart, Share2, Flag, Copy, Download, Grid2X2, List, X, MapPin, Ruler, Award, Users, Wallet, LogOut,
 } from 'lucide-react';
 import { apiFetch, clearAuthCache, type AuthActor } from '@/lib/api-client';
 import { useMediaVisibility, useRoomMediaRefs, useRoomGallery } from '@/lib/use-livo-room-media';
@@ -207,6 +207,11 @@ export default function StaffRoomsPage() {
   }, []);
 
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) F(f => ({ ...f, q }));
+  }, []);
+
+  useEffect(() => {
     void load();
     return () => { invalidateStaffRequests(); };
   }, [load, invalidateStaffRequests]);
@@ -332,16 +337,26 @@ export default function StaffRoomsPage() {
   return (
     <main className={`${s.shell} livo-season-staff`} data-livo-season={season}>
       <header className={s.header}>
-        <Link href="/staff/workspace">
+        <Link href="/staff/workspace" className={s.brandLink}>
           <HatiDirectImage unoptimized width={1} data-hati-auto-width="" height={1} data-hati-auto-height="" loading="eager" decoding="auto" src="/livo-staff-premium/logo.webp" alt="HATI LIVING" />
+          <span className={s.brandText}>
+            <strong>HATI <em>LIVING</em></strong>
+            <small>Kho phòng Saler</small>
+          </span>
         </Link>
         <div className={s.headerActions}>
           <button aria-label="Phòng đã lưu" aria-pressed={filters.favorites} onClick={() => update({ favorites: !filters.favorites })}>
             <Heart size={21} fill={filters.favorites ? 'currentColor' : 'none'} />
           </button>
           <NotificationBell />
-          <Link href="/profile" className={premium.avatar} aria-label="HATI PROFILE – Hồ sơ cá nhân" title={profileName || 'HATI PROFILE'}>
-            <ProfileAvatar size={32} fallback={profileName.trim() ? Array.from(profileName.trim().split(/\s+/).slice(-1)[0] || '?')[0]?.toLocaleUpperCase('vi-VN') : <Users size={19} />} />
+          <Link href="/profile" className={s.profileChip} aria-label="HATI PROFILE – Hồ sơ cá nhân" title={profileName || 'HATI PROFILE'}>
+            <span className={premium.avatar}>
+              <ProfileAvatar size={32} fallback={profileName.trim() ? Array.from(profileName.trim().split(/\s+/).slice(-1)[0] || '?')[0]?.toLocaleUpperCase('vi-VN') : <Users size={19} />} />
+            </span>
+            <span className={s.profileMeta}>
+              <strong>{profileName || 'Hồ sơ cá nhân'}</strong>
+              <small>Saler</small>
+            </span>
           </Link>
         </div>
       </header>
@@ -420,7 +435,7 @@ export default function StaffRoomsPage() {
               <span><Ruler size={13} />{r.area ?? '—'} m² · {kind(r.design)}</span>
             </button>
             <div className={s.actions}>
-              <button aria-label="Báo cáo phòng" onClick={() => open(r, 'report')}><Flag size={15} /> Báo cáo</button>
+              <Link href={`/visits?room=${encodeURIComponent(r.id)}`} aria-label={`Báo dẫn khách phòng ${r.room_name}`} prefetch={false}><CalendarPlus size={15} /> Báo dẫn khách</Link>
               <button onClick={() => open(r, 'share')}><Share2 size={15} /> Chia sẻ</button>
             </div>
           </article>

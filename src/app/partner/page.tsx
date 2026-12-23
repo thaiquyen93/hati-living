@@ -25,7 +25,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-type ApiRoom = PartnerRoom & { images?: string[]; city?: string; ward?: string; street?: string };
+type ApiRoom = PartnerRoom & {
+  images?: string[]; city?: string; ward?: string; street?: string;
+  approval_status?: string; rejection_reason?: string | null;
+};
 type Params = Promise<Record<string, string | string[] | undefined>>;
 
 function Denied() {
@@ -59,8 +62,14 @@ export default async function PartnerPage({ searchParams }: { searchParams: Para
 
   const f = parsePartnerFilters(await searchParams);
   let allRooms: ApiRoom[] = [];
+  let mySubmissions: ApiRoom[] = [];
   try {
-    allRooms = await serverApiFetch<ApiRoom[]>("/api/v1/rooms");
+    const [catalog, mine] = await Promise.all([
+      serverApiFetch<ApiRoom[]>("/api/v1/rooms"),
+      serverApiFetch<ApiRoom[]>("/api/v1/rooms?mine=true").catch(() => []),
+    ]);
+    allRooms = catalog;
+    mySubmissions = Array.isArray(mine) ? mine : [];
   } catch {
     allRooms = [];
   }
@@ -150,6 +159,27 @@ export default async function PartnerPage({ searchParams }: { searchParams: Para
             </nav>
           )}
         </PartnerCatalog>
+
+        <section className={s.section}>
+          <h2><Building2 size={20} aria-hidden="true" />Đăng phòng &amp; Phòng tôi đã gửi ({mySubmissions.length})</h2>
+          <p>CTV có thể gửi phòng mới để Admin kiểm duyệt. Khi được duyệt, phòng sẽ hiển thị trên toàn hệ thống.</p>
+          <div className={s.sectionLinks} style={{ marginBottom: 12 }}>
+            <Link href="/rooms/new" className={s.btnSecondary}>+ Đăng phòng mới</Link>
+          </div>
+          {mySubmissions.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 13 }}>
+              {mySubmissions.slice(0, 8).map(r => (
+                <li key={r.id}>
+                  <Link href={`/partner/rooms/${encodeURIComponent(r.id)}`} style={{ fontWeight: 700 }}>
+                    {r.room_code} · {r.room_name}
+                  </Link>{" "}
+                  — <b>{r.approval_status === "approved" ? "Đã duyệt" : r.approval_status === "rejected" ? "Từ chối" : "Chờ Admin duyệt"}</b>
+                  {r.approval_status === "rejected" && r.rejection_reason ? ` (${r.rejection_reason})` : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <section className={s.section}>
           <h2><BadgePercent size={20} aria-hidden="true" />Tài chính CTV</h2>

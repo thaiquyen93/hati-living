@@ -66,7 +66,7 @@ export default function BulkPost({ building, rooms, onClose, onPosted }: {
       const fl = intOrNull(r.floor);
       if (Number.isNaN(fl)) return `Tầng của phòng ${r.unit || "(chưa có số)"} phải là số nguyên từ -5 đến 200.`;
       if (!r.unit.trim()) return "Mỗi phòng cần có số phòng.";
-      if (!(Number(r.price) > 0)) return `Phòng ${r.unit}: nhập giá thuê (triệu đồng/tháng).`;
+      if (!(Number(r.price) > 0)) return `Phòng ${r.unit}: nhập giá thuê (đồng/tháng).`;
       if (!r.design) return `Phòng ${r.unit}: chọn thiết kế.`;
       if (r.area.trim() && !(Number(r.area) > 0)) return `Phòng ${r.unit}: diện tích không hợp lệ.`;
       if (r.photos.some(p => p.file.size > MAX_SIZE)) return `Phòng ${r.unit}: có ảnh lớn hơn 50 MB.`;
@@ -136,7 +136,7 @@ export default function BulkPost({ building, rooms, onClose, onPosted }: {
             floor: intOrNull(r.floor),
             unit_label: r.unit.trim(),
             room_name: defaultRoomName(r.design, building.street),
-            price: Math.round(Number(r.price) * 1000000),
+            price: Math.round(Number(r.price)),
             area: r.area.trim() ? Number(r.area) : null,
             design: r.design,
             move_in_time: common.move_in_time.trim() || null,
@@ -171,7 +171,7 @@ export default function BulkPost({ building, rooms, onClose, onPosted }: {
 
     <h3 className="bp-h">1. Thông tin chung</h3>
     <div className="nr-grid">
-      <label className="nr-field">Giá thuê (triệu/tháng)<input inputMode="decimal" type="number" min="0" step="0.1" value={common.price} onChange={e => setC("price", e.target.value)} placeholder="Ví dụ: 4.5" /></label>
+      <label className="nr-field">Giá thuê (đồng/tháng)<input inputMode="numeric" type="number" min="1" step="1" value={common.price} onChange={e => setC("price", e.target.value)} placeholder="Ví dụ: 4500000" /></label>
       <label className="nr-field">Diện tích (m²)<input inputMode="decimal" type="number" min="0" step="0.5" value={common.area} onChange={e => setC("area", e.target.value)} /></label>
       <label className="nr-field">Thiết kế<select value={common.design} onChange={e => setC("design", e.target.value)}><option value="">Chọn thiết kế</option>{DESIGNS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
       <label className="nr-field">Thời gian vào ở<input value={common.move_in_time} maxLength={100} onChange={e => setC("move_in_time", e.target.value)} placeholder="Ví dụ: Ở ngay" /></label>
@@ -200,7 +200,7 @@ export default function BulkPost({ building, rooms, onClose, onPosted }: {
       <fieldset disabled={busy || r.state === "done"} className="bp-fields">
         <label className="nr-field">Tầng<input type="number" min="-5" max="200" step="1" value={r.floor} onChange={e => patch(r.key, { floor: e.target.value })} /></label>
         <label className="nr-field">Số phòng<input maxLength={30} value={r.unit} onChange={e => patch(r.key, { unit: e.target.value })} /></label>
-        <label className="nr-field">Giá (triệu)<input inputMode="decimal" type="number" min="0" step="0.1" value={r.price} onChange={e => patch(r.key, { price: e.target.value })} /></label>
+        <label className="nr-field">Giá (đồng)<input inputMode="numeric" type="number" min="1" step="1" value={r.price} onChange={e => patch(r.key, { price: e.target.value })} /></label>
         <label className="nr-field">m²<input inputMode="decimal" type="number" min="0" step="0.5" value={r.area} onChange={e => patch(r.key, { area: e.target.value })} /></label>
         <label className="nr-field">Thiết kế<select value={r.design} onChange={e => patch(r.key, { design: e.target.value })}><option value="">Chọn</option>{DESIGNS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="nr-field bp-photos">Ảnh ({r.photos.length}/{MAX_PHOTOS})<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e => {

@@ -1,4 +1,4 @@
-﻿
+
 /* LIVO PREMIUM CARD V2 */
 
 .livo-premium-preview .premium-room-card {
@@ -240,3 +240,64 @@
   .livo-premium-preview .hati-card-price-before del { font-size: 12px; }
   .livo-premium-preview .hati-card-price-percent, .livo-premium-preview .hati-card-price-saving { font-size: 11px; }
 }
+
+/* Card bottom actions matching Staff cards (Báo dẫn khách orange + Chia sẻ navy) */
+.livo-premium-preview .premium-room-actions {
+  display: flex;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid #eef1f5;
+  margin-top: 4px;
+}
+.livo-premium-preview .premium-btn-visit,
+.livo-premium-preview .premium-btn-share {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 5px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.16s ease, transform 0.12s ease;
+}
+.livo-premium-preview .premium-btn-visit {
+  background: #f28522;
+  border: 1px solid #f28522;
+  color: #fff;
+}
+.livo-premium-preview .premium-btn-visit:hover { background: #df7517; border-color: #df7517; }
+.livo-premium-preview .premium-btn-share {
+  background: #142033;
+  border: 1px solid #142033;
+  color: #fff;
+}
+.livo-premium-preview .premium-btn-share:hover { background: #1e3252; border-color: #1e3252; }
+@media (max-width: 390px) {
+  .livo-premium-preview .premium-btn-visit,
+  .livo-premium-preview .premium-btn-share { font-size: 10px; padding: 7px 4px; }
+}
+
+/* Share Modal */
+.premium-share-box { display: grid; gap: 10px; }
+.premium-share-preview { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid #e3e8ef; border-radius: 12px; background: #f5f7fa; }
+.premium-share-preview img { width: 84px; height: 68px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+.premium-share-preview div { min-width: 0; display: grid; gap: 3px; }
+.premium-share-preview b { color: #d94b00; font-size: 14px; }
+.premium-share-preview small { color: #475569; font-size: 12px; overflow-wrap: anywhere; }
+.premium-share-option { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px; width: 100%; background: #fff !important; border: 1px solid #e1e7ef !important; border-radius: 12px; color: #142033; }
+.premium-share-option:hover { border-color: #f28522 !important; }
+.premium-share-option > span:last-child { display: grid; gap: 2px; }
+.premium-share-option strong { font-size: 14px; }
+.premium-share-option small { font-size: 12px; color: #64748b; }
+.premium-share-icon { width: 42px; height: 42px; border-radius: 11px; background: #142033; color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+.premium-share-orange { background: #f28522; }
+.premium-share-fallback { display: grid; gap: 8px; padding: 10px; border: 1px solid #e1e7ef; border-radius: 10px; }
+.premium-share-fallback textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px; font-size: 12px; }
+.premium-share-fallback button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 12px; border-radius: 10px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 600; font-size: 12.5px; }

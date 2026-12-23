@@ -1,6 +1,5 @@
 'use client';
 import {useState} from 'react';
-import Link from 'next/link';
 import {property2} from '../rpc';
 import {vnTime} from '../shared';
 import s from '../buildings.module.css';
@@ -45,7 +44,6 @@ export default function Display({initial}:{initial:DisplayData}){
   </fieldset>
  </section>;
  return <main className={s.page}>
-  <p><Link href="/buildings">← Tòa nhà</Link></p>
   <h1>Thông tin hiển thị cho khách & CTV</h1>
   <p className={s.muted}>Luôn ẩn với khách và CTV, ở máy chủ: địa chỉ thật, số nhà, thông tin và số điện thoại chủ nhà, hoa hồng, tiền cọc nội bộ,
    ghi chú nội bộ. Giá, diện tích, thiết kế và quận luôn hiển thị.</p>

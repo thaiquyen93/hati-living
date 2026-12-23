@@ -24,12 +24,12 @@ public class MediaController {
                                                @RequestParam("file") MultipartFile file,
                                                @RequestParam(defaultValue = "image") String type,
                                                @RequestParam(defaultValue = "false") boolean cover) {
-        return mediaService.uploadRoomMedia(AuthUtils.requireRoles("admin", "saler"), roomId, file, type, cover);
+        return mediaService.uploadRoomMedia(AuthUtils.requireRoles("admin", "saler", "ctv"), roomId, file, type, cover);
     }
 
     @DeleteMapping("/files/{mediaId}")
     public Map<String, Object> deleteRoomMedia(@PathVariable UUID mediaId) {
-        mediaService.deleteRoomMedia(AuthUtils.requireRoles("admin", "saler"), mediaId);
+        mediaService.deleteRoomMedia(AuthUtils.requireRoles("admin", "saler", "ctv"), mediaId);
         return Map.of("ok", true);
     }
 

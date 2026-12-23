@@ -4,13 +4,14 @@ import { roomImageRefs } from "@/lib/livo-room-media";
 export type StaffRole = "admin" | "manager" | "saler" | "staff";
 export type RoomKind = "studio" | "loft" | "1pn" | "2pn" | "other";
 export type LiveRoom = {
-  id: string; title: string; kind: RoomKind; design: string;
+  id: string; room_code?: string | null; title: string; kind: RoomKind; design: string;
   district: string; ward: string; street: string; address: string; area: number | null; price: number; discount_price?: number | string | null;
-  status: "Vào ở ngay" | "Đang trống"; images: string[];
+  status: "Vào ở ngay" | "Đang trống"; images: string[]; description?: string | null;
 };
 
 type ApiRoomRow = {
   id: string;
+  room_code?: string | null;
   room_name: string;
   city?: string | null;
   district?: string | null;
@@ -22,6 +23,7 @@ type ApiRoomRow = {
   discount_price?: number | string | null;
   design?: string | null;
   move_in_time?: string | null;
+  description?: string | null;
   images?: string[] | null;
 };
 
@@ -40,6 +42,7 @@ function mapRoom(row: ApiRoomRow): LiveRoom {
   const address = [row.street, row.ward, row.district, row.city].filter(Boolean).join(", ") || row.building_name || "Chưa cập nhật địa chỉ";
   return {
     id: row.id,
+    room_code: row.room_code ?? null,
     title: row.room_name,
     kind: normalizeDesign(row.design ?? null),
     design: row.design ?? "",
@@ -52,6 +55,7 @@ function mapRoom(row: ApiRoomRow): LiveRoom {
     discount_price: row.discount_price == null ? null : Number(row.discount_price),
     status: ["ở ngay", "vào ở ngay"].includes(moveIn) ? "Vào ở ngay" : "Đang trống",
     images: roomImageRefs(row.images),
+    description: row.description ?? null,
   };
 }
 

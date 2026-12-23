@@ -27,11 +27,12 @@ public class RoomService {
     private final RoomMediaRepository mediaRepo;
     private final RoomDeleteRequestRepository deleteReqRepo;
     private final UserRepository userRepo;
+    private final RealtimeNotificationService realtimeNotif;
 
     public RoomService(RoomRepository roomRepo, BuildingRepository buildingRepo,
                        LandlordRepository landlordRepo, RoomPrivateDetailRepository privateRepo,
                        RoomMediaRepository mediaRepo, RoomDeleteRequestRepository deleteReqRepo,
-                       UserRepository userRepo) {
+                       UserRepository userRepo, RealtimeNotificationService realtimeNotif) {
         this.roomRepo = roomRepo;
         this.buildingRepo = buildingRepo;
         this.landlordRepo = landlordRepo;
@@ -39,10 +40,11 @@ public class RoomService {
         this.mediaRepo = mediaRepo;
         this.deleteReqRepo = deleteReqRepo;
         this.userRepo = userRepo;
+        this.realtimeNotif = realtimeNotif;
     }
 
     public List<Map<String, Object>> listCatalog(HatiPrincipal actor, String statusFilter, String approvalFilter,
-                                                 String district, String design, String q) {
+                                                 String district, String design, String q, boolean mineOnly) {
         boolean isAdmin = actor.isAdmin();
         boolean isCtv = actor.isCtv();
 
@@ -62,8 +64,9 @@ public class RoomService {
 
         String kw = q == null ? "" : q.trim().toLowerCase();
         return rooms.stream()
-                .filter(r -> !isCtv || ("approved".equals(r.getApprovalStatus()) && "available".equals(r.getStatus())))
-                .filter(r -> !actor.isSaler() || "approved".equals(r.getApprovalStatus()) || r.getCreatedBy().equals(actor.userId()))
+                .filter(r -> !mineOnly || r.getCreatedBy().equals(actor.userId()))
+                .filter(r -> mineOnly || !isCtv || ("approved".equals(r.getApprovalStatus()) && "available".equals(r.getStatus())))
+                .filter(r -> mineOnly || !actor.isSaler() || "approved".equals(r.getApprovalStatus()) || r.getCreatedBy().equals(actor.userId()))
                 .filter(r -> statusFilter == null || statusFilter.isBlank() || "all".equals(statusFilter) || statusFilter.equals(r.getStatus()))
                 .filter(r -> approvalFilter == null || approvalFilter.isBlank() || "all".equals(approvalFilter) || approvalFilter.equals(r.getApprovalStatus()))
                 .filter(r -> {
@@ -93,7 +96,8 @@ public class RoomService {
                 .filter(r -> r.getDeletedAt() == null)
                 .orElseThrow(() -> ApiException.notFound("not_found", "Không tìm thấy phòng."));
 
-        if (actor.isCtv() && (!"approved".equals(room.getApprovalStatus()) || !"available".equals(room.getStatus()))) {
+        if (actor.isCtv() && (!"approved".equals(room.getApprovalStatus()) || !"available".equals(room.getStatus()))
+                && !room.getCreatedBy().equals(actor.userId())) {
             throw ApiException.forbidden("forbidden", "Phòng chưa sẵn sàng cho cộng tác viên.");
         }
         if (actor.isSaler() && !"approved".equals(room.getApprovalStatus()) && !room.getCreatedBy().equals(actor.userId())) {
@@ -114,8 +118,8 @@ public class RoomService {
 
     @Transactional
     public Map<String, Object> submitRoom(HatiPrincipal actor, Map<String, Object> body) {
-        if (!actor.isAdmin() && !actor.isSaler()) {
-            throw ApiException.forbidden("forbidden", "Chỉ Admin hoặc Saler được đăng phòng.");
+        if (!actor.isAdmin() && !actor.isSaler() && !actor.isCtv()) {
+            throw ApiException.forbidden("forbidden", "Chỉ Admin, Saler hoặc CTV được đăng phòng.");
         }
 
         String roomName = reqText(body.get("room_name"), "Tên phòng bắt buộc.");
@@ -199,6 +203,17 @@ public class RoomService {
         priv.setMinimumLeaseMonths(parseOptionalInt(body.get("minimum_lease_months")));
         priv.setInternalNote(trimOrNull(body.get("internal_note")));
         privateRepo.save(priv);
+
+        if (!actor.isAdmin()) {
+            String roleTag = actor.isCtv() ? "CTV" : "Saler";
+            realtimeNotif.notifyAdmins(
+                    "room_pending_" + room.getId(),
+                    "Phòng mới chờ duyệt: " + room.getRoomCode(),
+                    actor.fullName() + " (" + roleTag + ") vừa đăng \"" + room.getRoomName() + "\" — cần Admin kiểm tra & duyệt.",
+                    "/rooms/" + room.getId() + "/manage/premium",
+                    "room_pending"
+            );
+        }
 
         return Map.of("id", room.getId(), "room_code", room.getRoomCode(), "approval_status", room.getApprovalStatus());
     }
@@ -307,6 +322,27 @@ public class RoomService {
         room.setApprovedAt(OffsetDateTime.now());
         room.setRejectionReason("rejected".equals(decision) ? trimOrNull(reason) : null);
         roomRepo.save(room);
+
+        if (!room.getCreatedBy().equals(admin.userId())) {
+            boolean approved = "approved".equals(decision);
+            String title = (approved ? "Phòng đã được duyệt: " : "Phòng bị từ chối: ") + room.getRoomCode();
+            String body = approved
+                    ? "Phòng \"" + room.getRoomName() + "\" đã được Admin phê duyệt và hiển thị trên kho phòng."
+                    : "Phòng \"" + room.getRoomName() + "\" chưa đạt duyệt. Lý do: " + Objects.toString(trimOrNull(reason), "Không rõ");
+            String href = "/rooms/" + room.getId();
+            UserEntity creator = userRepo.findById(room.getCreatedBy()).orElse(null);
+            if (creator != null && "ctv".equals(creator.getRole())) {
+                href = approved ? "/partner/rooms/" + room.getId() : "/partner";
+            }
+            realtimeNotif.notifyAndPush(
+                    room.getCreatedBy(),
+                    "room_review_" + room.getId() + "_" + System.currentTimeMillis(),
+                    title,
+                    body,
+                    href,
+                    approved ? "room_approved" : "room_rejected"
+            );
+        }
         return Map.of("ok", true);
     }
 

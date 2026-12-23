@@ -126,13 +126,13 @@ export function tileState(room, manage) {
 
 /**
  * Form values copied from a room of the building to post a similar one (never its number: that is another room).
- * Prices come from the database in đồng; the form asks for millions.
+ * Prices come from the database in đồng; the form also accepts đồng.
  * @param {{price:number|null;area:number|null;design:string|null;floor:number|null}} room
  */
 export function copyFrom(room) {
-  const million = typeof room.price === 'number' && room.price > 0 ? String(Math.round(room.price / 10000) / 100) : '';
+  const dong = typeof room.price === 'number' && room.price > 0 ? String(Math.round(room.price)) : '';
   return {
-    price: million,
+    price: dong,
     area: typeof room.area === 'number' && room.area > 0 ? String(room.area) : '',
     design: room.design && Object.hasOwn(DESIGN_LABEL, room.design) ? room.design : '',
     floor: typeof room.floor === 'number' ? String(room.floor) : '',

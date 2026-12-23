@@ -1,7 +1,7 @@
 'use client';
 import { WorkspaceNews } from '@/components/livo-news/News';
 import { NotificationBell } from '@/components/livo-notifications/NotificationCenter';
-import { StaffBack, StaffNav } from '@/components/livo-staff/StaffNavigation';
+import { StaffNav } from '@/components/livo-staff/StaffNavigation';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AccountSwitch } from '@/components/AccountSwitch';
@@ -18,9 +18,9 @@ const groups: { title: string; entries: Entry[] }[] = [
   {
     title: 'Kho phòng & Tòa nhà',
     entries: [
-      { label: 'Danh sách phòng', note: 'Tìm kiếm & xem kho phòng', routes: ['/livo-preview-live'], roles: ['admin'], symbol: '⌂' },
+      { label: 'Danh sách phòng', note: 'Tìm kiếm & xem danh sách phòng', routes: ['/notifications'], roles: ['admin'], symbol: '⌂' },
       { label: 'Kho phòng Staff', note: 'Giao diện phòng đang cho thuê', routes: ['/staff/rooms'], roles: internal, symbol: '⌂' },
-      { label: 'Đăng phòng mới', note: 'Ảnh, video, mã phòng tự sinh/nhập tay', routes: ['/rooms/new'], roles: internal, symbol: '＋' },
+      { label: 'Đăng phòng mới', note: 'Ảnh, video, mã phòng tự sinh/nhập tay', routes: ['/rooms/new'], roles: everyone, symbol: '＋' },
       { label: 'Quản lý kho phòng', note: 'Kiểm duyệt & tình trạng phòng', routes: ['/rooms/premium'], roles: ['admin'], symbol: '▤' },
       { label: 'Tòa nhà & Chủ nhà', note: 'Quản lý tòa nhà 3NF', routes: ['/buildings'], roles: internal, symbol: '▦' },
     ],
@@ -39,9 +39,10 @@ const groups: { title: string; entries: Entry[] }[] = [
     title: 'Tài khoản & Hệ thống',
     entries: [
       { label: 'Hồ sơ cá nhân', note: 'Ảnh đại diện, SĐT và mật khẩu', routes: ['/profile'], roles: everyone, symbol: '◎' },
-      { label: 'Tin tức & Vinh danh', note: 'Bản tin nội bộ HATI Living', routes: ['/news'], roles: everyone, symbol: '☆' },
-      { label: 'Thông báo', note: 'Cập nhật ticket và đặt cọc', routes: ['/notifications'], roles: everyone, symbol: '◉' },
-      { label: 'Banner trang Staff', note: 'Cập nhật ảnh & nội dung banner', routes: ['/admin/banners'], roles: ['admin'], symbol: '▤' },
+      { label: 'Bản tin & Banner', note: 'Bản tin nội bộ, vinh danh & banner trang Staff', routes: ['/news'], roles: everyone, symbol: '☆' },
+      { label: 'Thông báo & Ticket', note: 'Ticket báo dẫn, chờ duyệt & đặt cọc', routes: ['/livo-preview-live'], roles: ['admin'], symbol: '◉' },
+      { label: 'Thông báo', note: 'Cập nhật ticket và đặt cọc', routes: ['/notifications'], roles: ['saler', 'ctv'], symbol: '◉' },
+      { label: 'Cấu hình Bot Telegram', note: 'Nhóm nhận ticket & mẫu tin nhắn tự động', routes: ['/admin/telegram'], roles: ['admin'], symbol: '✈' },
       { label: 'Giao diện hệ thống', note: 'Cấu hình chủ đề', routes: ['/admin/appearance'], roles: ['admin'], symbol: '◈' },
     ],
   },
@@ -69,7 +70,6 @@ export default function WorkspacePage() {
 
   useEffect(() => { void check(); }, [check]);
 
-  const home = role === 'saler' ? '/staff/workspace' : role === 'ctv' ? '/partner' : '/livo-preview-live';
   const roleName = role === 'saler' ? 'Saler' : role === 'ctv' ? 'Cộng tác viên' : 'Quản trị viên';
   const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
 
@@ -89,12 +89,7 @@ export default function WorkspacePage() {
     <main className="lv42">
       <header className="lv42-header">
         <div><span>HATI LIVING</span><h1>Không gian làm việc</h1><p>{roleName} · Trung tâm điều hướng</p></div>
-        {role === 'saler' ? <StaffBack /> : (
-          <div className="lnews-work-actions">
-            <Link className="lv42-back" href={home}>← Trang chủ</Link>
-            <div className="lnews-header-bell"><NotificationBell /></div>
-          </div>
-        )}
+        <div className="lnews-header-bell"><NotificationBell /></div>
       </header>
       <WorkspaceNews />
       <div className="lv42-panel">

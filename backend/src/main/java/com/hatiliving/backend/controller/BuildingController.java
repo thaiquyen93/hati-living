@@ -20,7 +20,7 @@ public class BuildingController {
     @GetMapping("/buildings")
     public Map<String, Object> list(@RequestParam(required = false) String q,
                                     @RequestParam(defaultValue = "false") boolean archived) {
-        return buildingService.listBuildings(AuthUtils.requireRoles("admin", "saler"), q, archived);
+        return buildingService.listBuildings(AuthUtils.requireRoles("admin", "saler", "ctv"), q, archived);
     }
 
     @GetMapping("/buildings/search-rooms")
@@ -40,7 +40,7 @@ public class BuildingController {
 
     @GetMapping("/buildings/{id}")
     public Map<String, Object> detail(@PathVariable UUID id) {
-        return buildingService.getBuildingDetail(AuthUtils.requireRoles("admin", "saler"), id);
+        return buildingService.getBuildingDetail(AuthUtils.requireRoles("admin", "saler", "ctv"), id);
     }
 
     @PostMapping("/buildings")

@@ -37,6 +37,7 @@ public class FinancePayrollService {
     private final PayrollPaymentRepository paymentRepo;
     private final PayrollSnapshotRepository snapshotRepo;
     private final TelegramOutboxRepository outboxRepo;
+    private final TelegramTemplateService templateService;
 
     public FinancePayrollService(DepositRepository depositRepo, VisitRepository visitRepo, RoomRepository roomRepo,
                                  BuildingRepository buildingRepo,
@@ -44,7 +45,8 @@ public class FinancePayrollService {
                                  CommissionLevelRepository levelRepo, CommissionPolicyVersionRepository policyRepo,
                                  CommissionPolicyRuleRepository ruleRepo, PayrollPeriodRepository periodRepo,
                                  PayrollAdjustmentRepository adjustmentRepo, PayrollPaymentRepository paymentRepo,
-                                 PayrollSnapshotRepository snapshotRepo, TelegramOutboxRepository outboxRepo) {
+                                 PayrollSnapshotRepository snapshotRepo, TelegramOutboxRepository outboxRepo,
+                                 TelegramTemplateService templateService) {
         this.depositRepo = depositRepo;
         this.visitRepo = visitRepo;
         this.roomRepo = roomRepo;
@@ -60,6 +62,7 @@ public class FinancePayrollService {
         this.paymentRepo = paymentRepo;
         this.snapshotRepo = snapshotRepo;
         this.outboxRepo = outboxRepo;
+        this.templateService = templateService;
     }
 
     public Map<String, Object> options(HatiPrincipal actor) {
@@ -506,18 +509,32 @@ public class FinancePayrollService {
         dep = depositRepo.save(dep);
 
         // Sync room to 'reserved' when deposit submitted
-        roomRepo.findByIdForUpdate(visit.getRoomId()).ifPresent(r -> {
-            if ("available".equals(r.getStatus()) && r.getDeletedAt() == null) {
-                r.setStatus("reserved");
-                r.setReservedAt(OffsetDateTime.now());
-                roomRepo.save(r);
-            }
-        });
+        RoomEntity depRoom = roomRepo.findByIdForUpdate(visit.getRoomId()).orElse(null);
+        if (depRoom != null && "available".equals(depRoom.getStatus()) && depRoom.getDeletedAt() == null) {
+            depRoom.setStatus("reserved");
+            depRoom.setReservedAt(OffsetDateTime.now());
+            roomRepo.save(depRoom);
+        }
+        String depRoomLabel = depRoom != null
+                ? ((depRoom.getRoomCode() != null ? depRoom.getRoomCode() + " - " : "") + depRoom.getRoomName())
+                : "";
+        String depCustomerName = customerRepo.findById(visit.getCustomerId())
+                .map(CustomerEntity::getFullName)
+                .orElse("");
+
+        Map<String, String> depVars = new LinkedHashMap<>();
+        depVars.put("deposit_code", dep.getDepositCode());
+        depVars.put("visit_code", visit.getVisitCode());
+        depVars.put("room", depRoomLabel);
+        depVars.put("customer_name", depCustomerName);
+        depVars.put("saler_name", actor.fullName());
+        depVars.put("deposit_amount", String.format("%,d đ", dep.getDepositAmount()));
+        depVars.put("rent_price", String.format("%,d đ", dep.getRentPrice()));
 
         TelegramOutboxEntity outbox = new TelegramOutboxEntity();
         outbox.setKind("deposit_notice");
         outbox.setDepositId(dep.getId());
-        outbox.setNotice("💰 Khai báo đặt cọc mới " + dep.getDepositCode() + " (Lịch " + visit.getVisitCode() + ")");
+        outbox.setNotice(templateService.render("deposit_notice", depVars));
         outbox.setState("pending");
         outboxRepo.save(outbox);
 

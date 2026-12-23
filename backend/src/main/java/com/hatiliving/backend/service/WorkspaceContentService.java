@@ -26,13 +26,14 @@ public class WorkspaceContentService {
     private final StaffBannerRepository bannerRepo;
     private final MediaStorageService storage;
     private final AuthPrincipalCache authCache;
+    private final VisitRepository visitRepo;
     private final ObjectMapper mapper;
 
     public WorkspaceContentService(NewsPostRepository newsRepo, NewsAckRepository ackRepo,
                                    NotificationRepository notifRepo, DisplaySettingRepository displayRepo,
                                    UserRepository userRepo, StaffBannerRepository bannerRepo,
                                    MediaStorageService storage, AuthPrincipalCache authCache,
-                                   ObjectMapper mapper) {
+                                   VisitRepository visitRepo, ObjectMapper mapper) {
         this.newsRepo = newsRepo;
         this.ackRepo = ackRepo;
         this.notifRepo = notifRepo;
@@ -41,6 +42,7 @@ public class WorkspaceContentService {
         this.bannerRepo = bannerRepo;
         this.storage = storage;
         this.authCache = authCache;
+        this.visitRepo = visitRepo;
         this.mapper = mapper;
     }
 
@@ -158,7 +160,32 @@ public class WorkspaceContentService {
     }
 
     public Map<String, Object> listNotifications(HatiPrincipal actor) {
-        List<Map<String, Object>> items = notifRepo.findTop60ByUserIdOrderByCreatedAtDesc(actor.userId()).stream()
+        List<NotificationEntity> notifs = notifRepo.findTop60ByUserIdOrderByCreatedAtDesc(actor.userId());
+        Map<UUID, UUID> ticketIdByNotif = new HashMap<>();
+        Set<UUID> visitIds = new HashSet<>();
+        for (NotificationEntity n : notifs) {
+            UUID vid = extractVisitTicketId(n.getHref());
+            if (vid != null) {
+                ticketIdByNotif.put(n.getId(), vid);
+                visitIds.add(vid);
+            }
+        }
+        Map<UUID, VisitEntity> visitsById = new HashMap<>();
+        Set<UUID> salerIds = new HashSet<>();
+        if (!visitIds.isEmpty()) {
+            for (VisitEntity v : visitRepo.findAllById(visitIds)) {
+                visitsById.put(v.getId(), v);
+                if (v.getSalerId() != null) salerIds.add(v.getSalerId());
+            }
+        }
+        Map<UUID, String> salerNames = new HashMap<>();
+        if (!salerIds.isEmpty()) {
+            for (UserEntity u : userRepo.findAllById(salerIds)) {
+                salerNames.put(u.getId(), u.getFullName());
+            }
+        }
+
+        List<Map<String, Object>> items = notifs.stream()
                 .map(n -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", n.getId());
@@ -167,9 +194,35 @@ public class WorkspaceContentService {
                     m.put("href", n.getHref());
                     m.put("read", n.isRead());
                     m.put("created_at", n.getCreatedAt());
+                    UUID vid = ticketIdByNotif.get(n.getId());
+                    if (vid != null) {
+                        m.put("visit_id", vid);
+                        VisitEntity v = visitsById.get(vid);
+                        if (v != null) {
+                            m.put("visit_status", v.getStatus());
+                            m.put("visit_code", v.getVisitCode());
+                            if (v.getSalerId() != null) {
+                                m.put("visit_claimed_by", salerNames.getOrDefault(v.getSalerId(), "Saler"));
+                            }
+                        }
+                    }
                     return m;
                 }).toList();
         return Map.of("items", items, "unread", notifRepo.countByUserIdAndReadFalse(actor.userId()));
+    }
+
+    private UUID extractVisitTicketId(String href) {
+        if (href == null || !href.contains("/visits?ticket=")) return null;
+        int idx = href.indexOf("ticket=");
+        if (idx < 0) return null;
+        String raw = href.substring(idx + 7);
+        int amp = raw.indexOf('&');
+        if (amp >= 0) raw = raw.substring(0, amp);
+        try {
+            return UUID.fromString(raw.trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @Transactional

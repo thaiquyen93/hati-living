@@ -15,5 +15,5 @@ export const installedRoutes: string[] = [
   "/notifications",
   "/news",
   "/admin/appearance",
-  "/admin/banners"
+  "/admin/telegram"
 ];

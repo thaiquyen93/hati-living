@@ -159,7 +159,7 @@ export default function NewRoomPage() {
     if (building && clashes.length && !window.confirm(`Số phòng "${unit.trim()}" đã có trong tòa nhà (${clashes.map(c => c.code ?? "chưa có mã").join(", ")}). Vẫn đăng thành một phòng mới?`)) return;
     if (form.deposit_amount.trim() !== "") {
     const months = Number(form.deposit_amount);
-    const amount = Math.round(months * Math.round(Number(form.price) * 1000000));
+    const amount = Math.round(months * Math.round(Number(form.price)));
     if (!Number.isFinite(months) || months < 0 || !Number.isSafeInteger(amount) || amount < 0 || amount > 999999990000) {
         setError("Số tháng cọc không hợp lệ.");
         return;
@@ -170,7 +170,7 @@ busy.current = true; setLoading(true);
     try {
       setProgress("Kiểm tra tài khoản...");
       const actor = await apiFetch<AuthActor>("/api/v1/auth/me");
-      if (!actor || !["admin","saler"].includes(actor.role)) throw new Error("Tài khoản không có quyền đăng phòng.");
+      if (!actor || !["admin","saler","ctv"].includes(actor.role)) throw new Error("Tài khoản không có quyền đăng phòng.");
       const nullable = (s: string) => s.trim() || null;
       const number = (s: string) => s.trim() === "" ? null : Number(s);
       if (!createdRoom.current) {
@@ -188,7 +188,7 @@ busy.current = true; setLoading(true);
             ward: nullable(form.ward),
             street: nullable(form.street),
             real_address: nullable(form.real_address) ?? (building ? form.street.trim() : null),
-            price: Math.round(Number(form.price) * 1000000),
+            price: Math.round(Number(form.price)),
             area: number(form.area),
             design: nullable(form.design),
             move_in_time: nullable(form.move_in_time),
@@ -243,7 +243,7 @@ busy.current = true; setLoading(true);
     {ready && buildingId === null && !solo && !success && <BuildingStep onPick={chooseBuilding} onSolo={() => setSolo(true)} />}
     {solo && buildingId === null && !success && <section className="nr-section bs-bar"><p><strong>Phòng lẻ, không thuộc tòa nhà.</strong> Nhập vị trí và chủ nhà ở các bước dưới.</p><button type="button" className="nr-secondary" disabled={loading} onClick={() => setSolo(false)}>Chọn tòa nhà</button></section>}
     {!ready || (buildingId === null && !solo && !success) ? null : bulk && building && !success ? <BulkPost building={building} rooms={rooms} onClose={()=>setBulk(false)} onPosted={()=>setReload(n=>n+1)}/> : success && building ? <section className="nr-section nr-success" role="status"><h2>{posted?.existed ? "Phòng này đã được gửi trước đó" : "Đã đăng phòng vào tòa nhà!"}</h2><p>Mã phòng: <strong>{posted?.code ?? "đang cập nhật"}</strong> · Tòa nhà {building.name}{!posted?.existed && floor.trim() ? ` · Tầng ${floor.trim()}` : ""}{!posted?.existed && unit.trim() ? ` · ${unit.trim()}` : ""}</p><p>{posted?.approval === "approved" ? "Phòng đã được duyệt." : "Phòng đang chờ Admin hoặc Manager phê duyệt và chưa xuất hiện trên trang chủ."}</p><button className="nr-primary" onClick={()=>{setImages([]);setVideo(null);setUnit("");setPosted(null);setSuccess(false);setMapNote("");setReload(n=>n+1);}}>Đăng tiếp phòng tương tự</button><button className="nr-secondary" onClick={()=>{setForm({...initial,city:building.city,district:building.district,ward:building.ward,street:building.street,description:building.public_note ?? ""});setImages([]);setVideo(null);setFloor("");setUnit("");setPosted(null);setSuccess(false);setPicked(null);setMapNote("");setReload(n=>n+1);}}>Đăng phòng khác trong tòa nhà</button><button className="nr-secondary" onClick={()=>{router.push(`/buildings/${building.id}`);router.refresh();}}>Về tòa nhà</button></section> : success ? <section className="nr-section nr-success" role="status"><h2>Đã gửi phòng thành công!</h2><p>Phòng đang chờ Admin hoặc Manager phê duyệt và chưa xuất hiện trên trang chủ.</p><button className="nr-primary" onClick={()=>{router.replace("/");router.refresh();}}>Về trang chủ</button><button className="nr-secondary" onClick={()=>{setForm(initial);setImages([]);setVideo(null);setSuccess(false);setSolo(false);}}>Đăng phòng khác</button></section> : <form onSubmit={submit}><fieldset disabled={loading}>
-<ListingWorkspace form={{...form, room_name: roomName, ...(building ? {real_address: form.real_address || "Theo tòa nhà", owner_phone: form.owner_phone || (building.has_owner ? "Theo tòa nhà" : "")} : {})}} images={images} video={video} loading={loading} priceScale={1000000} fixedScale={1000000} onDescription={v=>change("description",v)} onPrice={v=>change("price",v)} onDesign={v=>change("design",v)} onCover={id=>setImages(old=>{const chosen=old.find(im=>im.id===id);return chosen?[chosen,...old.filter(im=>im.id!==id)]:old;})} onMove={(id,delta)=>setImages(old=>{const i=old.findIndex(im=>im.id===id),j=i+delta;if(i<0||j<0||j>=old.length)return old;const next=[...old];[next[i],next[j]]=[next[j],next[i]];return next;})}>
+<ListingWorkspace form={{...form, room_name: roomName, ...(building ? {real_address: form.real_address || "Theo tòa nhà", owner_phone: form.owner_phone || (building.has_owner ? "Theo tòa nhà" : "")} : {})}} images={images} video={video} loading={loading} priceScale={1} fixedScale={1000000} onDescription={v=>change("description",v)} onPrice={v=>change("price",v)} onDesign={v=>change("design",v)} onCover={id=>setImages(old=>{const chosen=old.find(im=>im.id===id);return chosen?[chosen,...old.filter(im=>im.id!==id)]:old;})} onMove={(id,delta)=>setImages(old=>{const i=old.findIndex(im=>im.id===id),j=i+delta;if(i<0||j<0||j>=old.length)return old;const next=[...old];[next[i],next[j]]=[next[j],next[i]];return next;})}>
 
     <Section n="01" title="Thông tin cơ bản" note="Thông tin này có thể xuất hiện trên trang khách hàng sau khi duyệt."><div className="nr-grid">
         <div className="nr-wide">
@@ -263,7 +263,7 @@ busy.current = true; setLoading(true);
         </div>
 
       {field("room_code","Mã phòng (tùy chọn)",{placeholder:"Để trống để hệ thống tự sinh (VD: HT-000001)"})}
-      {field("price","Giá thuê (triệu/tháng)",{required:true,type:"number",min:"0.01",max:"9999.99",step:"0.01"})}{field("area","Diện tích (m²)",{type:"number",min:"0.01",max:"999999.99",step:"0.01"})}
+      {field("price","Giá thuê (đồng/tháng)",{required:true,type:"number",min:"1",max:"9999999999",step:"1",placeholder:"Ví dụ: 4500000"})}{field("area","Diện tích (m²)",{type:"number",min:"0.01",max:"999999.99",step:"0.01"})}
       <label className="nr-field">Thiết kế phòng<select required value={form.design} onChange={e=>change("design",e.target.value)}><option value="">Chọn thiết kế</option>{[["studio","Studio"],["duplex","Duplex"],["1pn","1 phòng ngủ"],["2pn","2 phòng ngủ"],["3pn","3 phòng ngủ"],["gac","Có gác"]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
       {field("move_in_time","Thời gian vào ở",{placeholder:"Ví dụ: Ở ngay"})}
 {field("deposit_amount","Số tháng cọc",{type:"number",min:"0",max:"999999.99",step:"0.01"})}
@@ -336,7 +336,7 @@ busy.current = true; setLoading(true);
                 maximumFractionDigits:0
               }).format(Math.round(
                 form.commission_type==="percentage"
-                  ?Number(form.price||0)*1000000*Number(form.commission_value)/100
+                  ?Number(form.price||0)*Number(form.commission_value)/100
                   :Number(form.commission_value)*1000000
               ))
             }

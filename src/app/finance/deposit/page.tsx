@@ -140,7 +140,6 @@ function DepositDetailView({ id }: { id: string }) {
     <header className={s.header}>
       <div><p className={s.eyebrow}>HATI FINANCE</p><h1>Chi tiết giao dịch {item?.code ?? ''}</h1></div>
       <div className={s.row}>
-        <Link className={s.btn} href="/finance?tab=deals">← Giao dịch</Link>
         <Link className={s.btn} href="/visits">Lịch dẫn</Link>
       </div>
     </header>
@@ -261,7 +260,6 @@ function DepositForm() {
   return <main className={s.shell}>
     <header className={s.header}>
       <div><p className={s.eyebrow}>HATI FINANCE</p><h1>Khai báo chốt phòng &amp; Đặt cọc</h1></div>
-      <Link className={s.btn} href="/visits">← Lịch dẫn</Link>
     </header>
     <p className={s.banner}>Khách chuyển tiền cọc trực tiếp cho Saler (không thanh toán qua web). Saler khai báo giao dịch và cho khách ký xác nhận ngay bên dưới.</p>
     <Notice error={error} success={success} />

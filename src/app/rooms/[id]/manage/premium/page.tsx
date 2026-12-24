@@ -5,7 +5,6 @@ import { HatiRoomShare } from "@/components/hati-room/HatiRoomDetail";
 import { HatiGallery } from "@/components/hati-room/HatiGallery";
 import { HatiMediaManager, type SavedMedia } from "@/components/hati-room/HatiMediaManager";
 import { HatiDiscountEditor } from "@/components/hati-room/HatiDiscountEditor";
-import { HatiHeaderLogo } from "@/components/LivoLogo";
 
 
 import { useCallback, useEffect, useState } from "react";
@@ -46,6 +45,7 @@ type Room = {
   room_name: string;
   room_code?: string | null;
   address: string | null;
+  real_address?: string | null;
   city: string | null;
   district: string | null;
   ward: string | null;
@@ -187,8 +187,6 @@ function Field({
   );
 }
 
-function Logo(){ return <HatiHeaderLogo/>; }
-
 export default function ManageRoomPage() {
   const params = useParams<{ id: string }>();
   const roomId = params.id;
@@ -236,7 +234,7 @@ export default function ManageRoomPage() {
         if (!active) return;
 
         const address = [roomData.street, roomData.ward, roomData.district, roomData.city].filter(Boolean).join(", ") || roomData.building_name || null;
-        setRoom({ ...roomData, address });
+        setRoom({ ...roomData, address, real_address: roomData.real_address ?? null });
 
         const priv = roomData.private_details ?? {};
         setPrivateData({
@@ -330,20 +328,7 @@ export default function ManageRoomPage() {
     <main className="rm-page rm-premium">
       <div className="rm-container">
 
-        <header className="rm-topbar">
-          <Link href="/rooms/premium" replace className="hati-back-standard" aria-label="Quay lại kho phòng"><ArrowLeft size={20}/><span>Quay lại</span></Link>
-          <div className="rmp-brand"><Logo/></div>
-
-          <button
-            className="rm-secondary"
-            type="button"
-            onClick={() => setRetry(n => n + 1)}
-          >
-            <RefreshCw size={15}/> Làm mới
-          </button>
-        </header>
-
-        {/* HATI_D13B_ADMIN_LAYOUT */}<div className="rmp-heading"><small>QUẢN LÝ NGUỒN PHÒNG</small><h2>Quản lý phòng</h2></div>
+        {/* HATI_D13B_ADMIN_LAYOUT */}<div className="rmp-heading" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap",marginTop:6}}><div><small>QUẢN LÝ NGUỒN PHÒNG</small><h2>Quản lý phòng</h2></div><button className="rm-secondary" type="button" onClick={() => setRetry(n => n + 1)}><RefreshCw size={15}/> Làm mới</button></div>
         {room.approval_status === "pending" && <RoomApproval key={"approval:"+room.id} roomId={room.id} onReviewed={()=>setRetry(n=>n+1)}/>}
         <section className="rm-hero">
           <div className="hati-admin-gallery">
@@ -360,7 +345,11 @@ export default function ManageRoomPage() {
 
             <p>
               <MapPin size={16}/>
-              {room.address || "Chưa có địa chỉ"}
+              <span>Công khai: {room.address || "Chưa có địa chỉ"}</span>
+            </p>
+            <p style={{color:"#9a4100",fontWeight:700}}>
+              <MapPin size={16}/>
+              <span>Địa chỉ thực tế: {room.real_address || privateData?.real_address || "Chưa cập nhật"}</span>
             </p>
 
             <div className="rm-hero-price">
@@ -442,6 +431,7 @@ export default function ManageRoomPage() {
               )}
 
               <div className="rm-grid"><Field label="Thành phố" value={room.city}/><Field label="Khu vực" value={room.district}/><Field label="Phường / xã" value={room.ward}/><Field label="Tên đường" value={room.street}/></div>
+              <Field label="Địa chỉ thực tế (nội bộ Admin)" value={room.real_address || privateData?.real_address}/>
               <Field label="Địa chỉ công khai" value={room.address}/>
               <Field label="Mô tả" value={room.description}/>
             </section>
@@ -517,7 +507,7 @@ export default function ManageRoomPage() {
                 <Field label="Zalo"
                   value={reveal ? privateData.owner_zalo : privateData.owner_zalo ? "Đang ẩn" : null}/>
                 <Field label="Địa chỉ thực tế"
-                  value={reveal ? privateData.real_address : privateData.real_address ? "Đang ẩn" : null}/>
+                  value={privateData.real_address}/>
                 <Field label="Ghi chú chủ nhà"
                   value={privateData.owner_note}/>
                 <Field label="Ghi chú nội bộ"

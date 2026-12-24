@@ -44,17 +44,17 @@ public class TelegramTemplateService {
             ),
             new TemplateField(
                     "visit_update",
-                    "2. Tin nhắn xác nhận khi có Saler nhận dẫn",
-                    "Gửi một tin mới trong nhóm khi có Saler nhận ticket (từ web hoặc thả ❤️).",
+                    "2. Tin nhắn dự phòng khi tin ticket gốc chưa gửi được",
+                    "Chỉ gửi riêng tin này nếu tin nhắn ticket gốc chưa tồn tại hoặc gửi lỗi trước đó.",
                     "✅ Ticket {{visit_code}} đã được {{saler_name}} ({{saler_code}}) xác nhận nhận dẫn {{channel_label}}.",
                     List.of("visit_code", "saler_name", "saler_code", "channel_label")
             ),
             new TemplateField(
                     "visit_claimed_append",
-                    "3. Dòng nối thêm vào tin nhắn ticket gốc khi đã nhận",
-                    "Tự động nối vào cuối tin nhắn ticket gốc trên Telegram để mọi người thấy ticket đã có người nhận.",
-                    "✅ ĐÃ NHẬN BỞI: {{saler_name}} ({{saler_code}})",
-                    List.of("visit_code", "saler_name", "saler_code")
+                    "3. Dòng trạng thái đã nhận trên tin nhắn ticket gốc",
+                    "Tự động thay thế dòng chờ nhận trên tin nhắn ticket gốc trong nhóm Telegram (không gửi thêm tin thứ 2).",
+                    "✅ ĐÃ NHẬN BỞI: {{saler_name}} ({{saler_code}}) · Xác nhận {{channel_label}}",
+                    List.of("visit_code", "saler_name", "saler_code", "channel_label")
             ),
             new TemplateField(
                     "visit_conflict",

@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api-client';
@@ -16,90 +16,6 @@ type DepositDetail = {
   customer_signature?: string | null; customer_signed_at?: string | null;
   review_note?: string; saler?: string; ctv?: string; created_by?: string;
 };
-
-function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
-  const [signed, setSigned] = useState(false);
-
-  const getPos = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    const c = canvasRef.current!;
-    const rect = c.getBoundingClientRect();
-    const scaleX = c.width / rect.width;
-    const scaleY = c.height / rect.height;
-    return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
-  };
-
-  const start = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    const ctx = canvasRef.current?.getContext('2d');
-    if (!ctx) return;
-    drawing.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const { x, y } = getPos(e);
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-  };
-
-  const move = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!drawing.current) return;
-    const ctx = canvasRef.current?.getContext('2d');
-    if (!ctx) return;
-    const { x, y } = getPos(e);
-    ctx.lineTo(x, y);
-    ctx.stroke();
-    if (!signed) setSigned(true);
-  };
-
-  const end = () => {
-    if (!drawing.current) return;
-    drawing.current = false;
-    const c = canvasRef.current;
-    if (c) onChange(c.toDataURL('image/png'));
-  };
-
-  const clear = () => {
-    const c = canvasRef.current;
-    const ctx = c?.getContext('2d');
-    if (c && ctx) ctx.clearRect(0, 0, c.width, c.height);
-    setSigned(false);
-    onChange(null);
-  };
-
-  return (
-    <div style={{ marginTop: 14 }}>
-      <div className={s.row} style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-        <label className={s.field} style={{ margin: 0 }}>
-          <span>Chữ ký xác nhận của khách hàng</span>
-        </label>
-        <div className={s.row}>
-          <span className={s.muted} style={{ color: signed ? '#166534' : undefined, fontWeight: signed ? 700 : 400 }}>
-            {signed ? '✓ Đã ký' : 'Chưa ký'}
-          </span>
-          <button type="button" className={s.btn} onClick={clear} disabled={!signed}>Xóa chữ ký</button>
-        </div>
-      </div>
-      <div style={{ border: '1.5px dashed #94a3b8', borderRadius: 12, background: '#fff', overflow: 'hidden', touchAction: 'none' }}>
-        <canvas
-          ref={canvasRef}
-          width={640}
-          height={200}
-          onPointerDown={start}
-          onPointerMove={move}
-          onPointerUp={end}
-          onPointerCancel={end}
-          onPointerLeave={end}
-          style={{ width: '100%', height: 180, display: 'block', cursor: 'crosshair', touchAction: 'none' }}
-          aria-label="Vùng ký tên khách hàng"
-        />
-      </div>
-      <small className={s.muted}>Khách hàng ký trực tiếp bằng tay (điện thoại/tablet) hoặc chuột máy tính.</small>
-    </div>
-  );
-}
 
 function DepositDetailView({ id }: { id: string }) {
   const { call } = useFinance();
@@ -211,6 +127,13 @@ function DepositForm() {
   const id = params.get('id') ?? '';
   const visitId = params.get('visit') ?? '';
   const [rooms, setRooms] = useState<RoomOpt[]>([]);
+  const [visitTicket, setVisitTicket] = useState<{
+    visit_code?: string;
+    room?: string;
+    room_price?: number | null;
+    customer?: string | null;
+    phone?: string | null;
+  } | null>(null);
   const [roomId, setRoomId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -220,17 +143,37 @@ function DepositForm() {
   const [depositAmount, setDepositAmount] = useState('');
   const [gross, setGross] = useState('');
   const [support, setSupport] = useState('0');
-  const [signature, setSignature] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   useEffect(() => {
     if (id) return;
+    if (visitId) {
+      apiFetch<{
+        visits?: Array<{
+          id: string;
+          visit_code?: string;
+          room?: string;
+          room_price?: number | null;
+          customer?: string | null;
+          phone?: string | null;
+        }>;
+      }>('/api/v1/visits')
+        .then(data => {
+          const found = data?.visits?.find(x => x.id === visitId) ?? null;
+          if (found) {
+            setVisitTicket(found);
+            if (found.room_price && found.room_price > 0) setRentPrice(String(found.room_price));
+          }
+        })
+        .catch(() => {});
+      return;
+    }
     apiFetch<RoomOpt[]>('/api/v1/rooms?status=available&approval=approved')
       .then(data => { if (Array.isArray(data)) setRooms(data); })
       .catch(() => {});
-  }, [id]);
+  }, [id, visitId]);
 
   if (id) return <DepositDetailView id={id} />;
 
@@ -238,21 +181,25 @@ function DepositForm() {
     e.preventDefault();
     setBusy(true); setError(''); setSuccess('');
     try {
-      const r = await call<{ id: string; code: string }>('save', {
+      const payload: Record<string, unknown> = {
         visit_id: visitId || null,
-        room_id: roomId || null,
-        customer_name: customerName,
-        customer_phone: customerPhone,
-        deal_date: dealDate,
-        lease_months: Number(leaseMonths),
-        rent_price: Number(rentPrice),
         deposit_amount: Number(depositAmount || 0),
-        landlord_commission_gross: Number(gross),
-        customer_support_cost: Number(support || 0),
-        customer_signature: signature,
-      });
+      };
+      if (!visitId) {
+        payload.room_id = roomId || null;
+        payload.customer_name = customerName;
+        payload.customer_phone = customerPhone;
+        payload.deal_date = dealDate;
+        payload.lease_months = Number(leaseMonths);
+        payload.rent_price = Number(rentPrice);
+        payload.landlord_commission_gross = Number(gross);
+        payload.customer_support_cost = Number(support || 0);
+      } else {
+        if (rentPrice.trim()) payload.rent_price = Number(rentPrice);
+      }
+      const r = await call<{ id: string; code: string }>('save', payload);
       setSuccess(`Đã khai báo đặt cọc ${r.code} thành công! Chờ Admin kiểm tra & duyệt.`);
-      setTimeout(() => router.push('/visits'), 1200);
+      setTimeout(() => router.push('/staff/visits'), 1200);
     } catch (err) { setError(financeError(err)); }
     setBusy(false);
   }
@@ -261,9 +208,22 @@ function DepositForm() {
     <header className={s.header}>
       <div><p className={s.eyebrow}>HATI FINANCE</p><h1>Khai báo chốt phòng &amp; Đặt cọc</h1></div>
     </header>
-    <p className={s.banner}>Khách chuyển tiền cọc trực tiếp cho Saler (không thanh toán qua web). Saler khai báo giao dịch và cho khách ký xác nhận ngay bên dưới.</p>
+    <p className={s.banner}>Khách chuyển tiền cọc trực tiếp cho Saler (không thanh toán qua web). Saler khai báo giao dịch đặt cọc ngay bên dưới để Admin duyệt.</p>
     <Notice error={error} success={success} />
     <form className={s.card} onSubmit={submit}>
+      {visitId && visitTicket && (
+        <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+          <strong style={{ display: 'block', marginBottom: 6 }}>
+            Ticket {visitTicket.visit_code || visitId}
+          </strong>
+          <div className={s.grid2}>
+            <p><b>Phòng:</b> {visitTicket.room || '—'}</p>
+            <p><b>Giá phòng:</b> {visitTicket.room_price ? vnd(visitTicket.room_price) : '—'}</p>
+            <p><b>Khách hàng:</b> {visitTicket.customer || '—'}</p>
+            <p><b>Số điện thoại:</b> {visitTicket.phone || '—'}</p>
+          </div>
+        </div>
+      )}
       <div className={s.grid2}>
         {!visitId && <>
           <label className={s.field}>Phòng chốt<select required value={roomId} onChange={e => {
@@ -273,16 +233,16 @@ function DepositForm() {
           }}><option value="">Chọn phòng...</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.room_code} · {r.room_name}</option>)}</select></label>
           <label className={s.field}>Tên khách hàng *<input required value={customerName} onChange={e => setCustomerName(e.target.value)} /></label>
           <label className={s.field}>SĐT khách hàng *<input required type="tel" value={customerPhone} onChange={e => setCustomerPhone(e.target.value)} /></label>
+          <label className={s.field}>Ngày chốt cọc<input type="date" required value={dealDate} onChange={e => setDealDate(e.target.value)} /></label>
+          <label className={s.field}>Thời hạn thuê (tháng)<input type="number" min={1} max={120} required value={leaseMonths} onChange={e => setLeaseMonths(e.target.value)} /></label>
+          <label className={s.field}>Giá thuê chốt (VND)<input type="number" min={1} required value={rentPrice} onChange={e => setRentPrice(e.target.value)} /></label>
         </>}
-        {visitId && <p className={s.muted}>Đang khai báo đặt cọc cho lịch dẫn <code>{visitId}</code>.</p>}
-        <label className={s.field}>Ngày chốt cọc<input type="date" required value={dealDate} onChange={e => setDealDate(e.target.value)} /></label>
-        <label className={s.field}>Thời hạn thuê (tháng)<input type="number" min={1} max={120} required value={leaseMonths} onChange={e => setLeaseMonths(e.target.value)} /></label>
-        <label className={s.field}>Giá thuê chốt (VND)<input type="number" min={1} required value={rentPrice} onChange={e => setRentPrice(e.target.value)} /></label>
-        <label className={s.field}>Tiền cọc đã nhận (VND)<input type="number" min={0} required value={depositAmount} onChange={e => setDepositAmount(e.target.value)} /></label>
-        <label className={s.field}>Hoa hồng chủ nhà (VND)<input type="number" min={0} required value={gross} onChange={e => setGross(e.target.value)} /></label>
-        <label className={s.field}>Hỗ trợ khách (VND)<input type="number" min={0} value={support} onChange={e => setSupport(e.target.value)} /></label>
+        <label className={s.field}>Số tiền cọc đã nhận (VND) *<input type="number" min={0} required value={depositAmount} onChange={e => setDepositAmount(e.target.value)} placeholder="VD: 5000000" /></label>
+        {!visitId && <>
+          <label className={s.field}>Hoa hồng chủ nhà (VND)<input type="number" min={0} required value={gross} onChange={e => setGross(e.target.value)} /></label>
+          <label className={s.field}>Hỗ trợ khách (VND)<input type="number" min={0} value={support} onChange={e => setSupport(e.target.value)} /></label>
+        </>}
       </div>
-      <SignaturePad onChange={setSignature} />
       <div className={s.row} style={{ marginTop: 14 }}>
         <button type="submit" className={s.primary} disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi khai báo đặt cọc'}</button>
       </div>

@@ -2,7 +2,7 @@
 // HATI_GLOBAL_BACK_V1
 import { HatiBackLink } from "@/components/hati-navigation/HatiBackLink";
 import Link from 'next/link';
-import { ArrowLeft, Building2, House, Plus, Menu } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarCheck2, House, Plus, Menu } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { apiFetch, type AuthActor } from '@/lib/api-client';
 import s from './StaffNavigation.module.css';
@@ -16,7 +16,7 @@ export function StaffBack({ href = '/staff/rooms', label = 'Kho phòng', disable
 }
 
 type NavProps = {
-  active?: 'home' | 'rooms' | 'post' | 'more';
+  active?: 'home' | 'rooms' | 'post' | 'visits' | 'more';
   onHome?: () => void;
   onRooms?: () => void;
   onMore?: () => void;
@@ -27,6 +27,7 @@ export function StaffNav({ active, onHome, onRooms, onMore, disabled = false }: 
   const home = <><House size={22} aria-hidden="true" /><span>Home</span></>;
   const rooms = <><Building2 size={22} aria-hidden="true" /><span>Phòng</span></>;
   const post = <><span className={s.plus}><Plus size={24} aria-hidden="true" /></span><span>Đăng phòng</span></>;
+  const visits = <><CalendarCheck2 size={22} aria-hidden="true" /><span>Dẫn khách</span></>;
   const more = <><Menu size={22} aria-hidden="true" /><span>Khác</span></>;
 
   return (
@@ -43,6 +44,9 @@ export function StaffNav({ active, onHome, onRooms, onMore, disabled = false }: 
           {disabled
             ? <button type="button" disabled className={s.item}>{post}</button>
             : <Link className={s.item} aria-current={active === 'post' ? 'page' : undefined} href="/rooms/new">{post}</Link>}
+          {disabled
+            ? <button type="button" disabled className={s.item}>{visits}</button>
+            : <Link className={s.item} aria-current={active === 'visits' ? 'page' : undefined} href="/staff/visits">{visits}</Link>}
           {onMore || disabled
             ? <button type="button" className={s.item} aria-current={active === 'more' ? 'page' : undefined} disabled={disabled} onClick={onMore}>{more}</button>
             : <Link className={s.item} aria-current={active === 'more' ? 'page' : undefined} href="/workspace">{more}</Link>}

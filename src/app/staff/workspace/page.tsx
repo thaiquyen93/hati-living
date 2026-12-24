@@ -5,7 +5,7 @@ import { StaffNav } from '@/components/livo-staff/StaffNavigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Award, Bell, Building2, LogOut, Search, Users, Wallet, X } from 'lucide-react';
+import { Award, Bell, Building2, CalendarCheck2, LogOut, Search, Users, Wallet, X } from 'lucide-react';
 import { apiFetch, clearAuthCache, type AuthActor } from '@/lib/api-client';
 import { NotificationBell } from '@/components/livo-notifications/NotificationCenter';
 import { TelegramConnectCard } from '@/components/livo-notifications/TelegramConnectCard';
@@ -18,9 +18,10 @@ import premium from './staff-premium.module.css';
 
 const menus = [
   ['Danh sách phòng', '/staff/rooms', Building2],
+  ['Dẫn khách · Ticket của tôi', '/staff/visits', CalendarCheck2],
   ['Tất cả công cụ', '/workspace', Users],
   ['CTV của tôi · Lịch dẫn', '/visits', Users],
-  ['Báo cọc & Chữ ký khách', '/finance/deposit', Wallet],
+  ['Báo cọc chốt phòng', '/finance/deposit', Wallet],
   ['Đăng phòng mới', '/rooms/new', Building2],
   ['Thông báo', '/notifications', Bell],
 ] as const;

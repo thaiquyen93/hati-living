@@ -17,8 +17,11 @@ export function previousHatiEntry(entries:Entry[], index:number, current:string)
     if(p.startsWith('//')||/^\/(?:api|auth|login|logout|sign-in|sign-out|signup|reset-password|_next)(?:\/|$)/i.test(p))return null;
     if(url.pathname===here.pathname&&url.search===here.search)continue;
     // A non-preview sales URL automatically redirects managers back to premium.
-    const management=here.pathname.match(/^\/rooms\/([^/]+)\/manage\/premium\/?$/);
-    if(management&&p==='/rooms/'+management[1]&&!url.search)continue;
+    const herePath = here.pathname.replace(/\/+$/, '') || '/';
+    const management = herePath.match(/^\/rooms\/([^/]+)\/manage\/premium$/);
+    if (management && (p === '/rooms/' + management[1] && !url.search || new RegExp(`^/rooms/${management[1]}/manage/(?:edit|private|verify)$`).test(p))) continue;
+    // Stepping back from room inventory (/rooms/premium) must never bounce into a child room management screen.
+    if (herePath === '/rooms/premium' && (/^\/rooms\/[^/]+(?:\/manage(?:\/.*)?)?$/.test(p) && !['/rooms/new', '/rooms/premium', '/rooms/deletion'].includes(p))) continue;
     return entry;
   }
   return null;

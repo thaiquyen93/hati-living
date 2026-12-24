@@ -59,6 +59,12 @@ function parentRoute(path: string): string {
     if (parts.length === 3 && parts[2] === "manage")
       return `/rooms/${parts[1]}`;
 
+    if (parts[1] === "premium")
+      return "/livo-preview-live";
+
+    if (parts[1] === "deletion")
+      return "/rooms/premium";
+
     if (parts.length === 2 &&
         !["new","premium","deletion"].includes(parts[1]))
       return "/";
@@ -87,6 +93,7 @@ function centerTabsForRole(role: string | null, isPartnerPath: boolean): NavTab[
     return [
       { href: "/staff/rooms", label: "Phòng", icon: DoorOpen, match: p => p.startsWith("/staff/rooms") },
       { href: "/rooms/new", label: "Đăng phòng", icon: PlusCircle, match: p => p === "/rooms/new" },
+      { href: "/staff/visits", label: "Dẫn khách", icon: CalendarDays, match: p => p.startsWith("/staff/visits") },
       { href: "/visits", label: "Lịch dẫn", icon: CalendarDays, match: p => p.startsWith("/visits") },
       { href: "/finance/deposit", label: "Báo cọc", icon: Wallet, match: p => p.startsWith("/finance/deposit") },
       { href: "/buildings", label: "Tòa nhà", icon: Building2, match: p => p.startsWith("/buildings") },
@@ -122,8 +129,8 @@ export default function GlobalNavigation() {
   const ownNavigation = new Set([
     "/profile",
     "/notifications",
-    "/rooms/premium",
     "/staff/rooms",
+    "/staff/visits",
     "/staff/contributions",
     "/customers/premium/finance",
     "/customers/premium/workforce"
@@ -131,7 +138,6 @@ export default function GlobalNavigation() {
 
   if (
     ownNavigation.has(path) ||
-    /^\/rooms\/[^/]+\/manage\/premium$/.test(path) ||
     // HATI PARTNER room detail has its own top bar with "Kho phòng" back link.
     /^\/partner\/rooms\/[^/]+$/.test(path) ||
     /^\/rooms\/[^/]+$/.test(path) &&

@@ -32,13 +32,15 @@ public class VisitController {
         } catch (Exception e) {
             throw ApiException.badRequest("invalid", "Thời gian xem phòng không hợp lệ.");
         }
+        Boolean claimSelf = body.get("claim_self") instanceof Boolean b ? b : null;
         return visitService.createVisit(
                 AuthUtils.current(),
                 roomId,
                 String.valueOf(body.getOrDefault("customer_name", "")),
                 String.valueOf(body.getOrDefault("customer_phone", "")),
                 startsAt,
-                body.get("note") != null ? String.valueOf(body.get("note")) : null
+                body.get("note") != null ? String.valueOf(body.get("note")) : null,
+                claimSelf
         );
     }
 
@@ -64,5 +66,23 @@ public class VisitController {
                 id,
                 UUID.fromString(String.valueOf(body.get("saler_id")))
         );
+    }
+
+    @PostMapping("/{id}/renew")
+    public Map<String, Object> renew(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+        OffsetDateTime newStartsAt = null;
+        if (body != null && body.get("scheduled_at") != null && !String.valueOf(body.get("scheduled_at")).isBlank()) {
+            try {
+                newStartsAt = OffsetDateTime.parse(String.valueOf(body.get("scheduled_at")));
+            } catch (Exception e) {
+                throw ApiException.badRequest("invalid", "Thời gian xem phòng không hợp lệ.");
+            }
+        }
+        return visitService.renewVisit(AuthUtils.requireRoles("admin"), id, newStartsAt);
+    }
+
+    @DeleteMapping("/{id}")
+    public Map<String, Object> delete(@PathVariable UUID id) {
+        return visitService.deleteVisit(AuthUtils.requireRoles("admin"), id);
     }
 }

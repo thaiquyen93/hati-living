@@ -81,12 +81,17 @@ public class VisitService {
             CustomerEntity c = customers.get(v.getCustomerId());
             UserEntity ctv = v.getCtvId() != null ? users.get(v.getCtvId()) : null;
             UserEntity saler = v.getSalerId() != null ? users.get(v.getSalerId()) : null;
+            UserEntity canceller = v.getCancelledBy() != null ? users.get(v.getCancelledBy()) : null;
             DepositEntity dep = depositByVisit.get(v.getId());
             TelegramOutboxEntity outbox = outboxByVisit.get(v.getId());
 
+            boolean isAcceptedSaler = actor.isSaler() && actor.userId().equals(v.getSalerId())
+                    && !"pending_claim".equals(v.getStatus()) && !"cancelled".equals(v.getStatus());
             boolean isMine = actor.userId().equals(v.getCtvId()) || actor.userId().equals(v.getSalerId());
-            boolean canSeePhone = actor.isAdmin() || isMine || ("saler".equals(actor.role()) && "pending_claim".equals(v.getStatus()));
+            boolean canSeeRealAddress = actor.isAdmin() || isAcceptedSaler;
+            boolean canSeePhone = actor.isAdmin() || isAcceptedSaler || (actor.isCtv() && actor.userId().equals(v.getCtvId()));
             String phone = c == null ? null : (canSeePhone ? c.getPhone() : maskPhone(c.getPhone()));
+            String publicAddress = formatPublicAddress(b);
 
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", v.getId());
@@ -94,8 +99,13 @@ public class VisitService {
             m.put("rev", v.getRev());
             m.put("starts", v.getScheduledAt());
             m.put("room_id", v.getRoomId());
+            m.put("room_code", r != null ? r.getRoomCode() : null);
+            m.put("room_name", r != null ? r.getRoomName() : null);
+            m.put("room_price", r != null ? (r.getDiscountPrice() != null ? r.getDiscountPrice() : r.getPrice()) : null);
+            m.put("room_list_price", r != null ? r.getPrice() : null);
             m.put("room", r != null ? ((r.getRoomCode() != null ? r.getRoomCode() + " · " : "") + r.getRoomName()) : "—");
-            if (b != null && !actor.isCtv()) {
+            m.put("public_address", publicAddress);
+            if (canSeeRealAddress && b != null) {
                 m.put("real_address", b.getRealAddress());
             }
             m.put("status", v.getStatus());
@@ -110,6 +120,10 @@ public class VisitService {
             m.put("sponsor", ctv != null ? ctv.getFullName() : null);
             m.put("mine", isMine);
             m.put("cancelled", "cancelled".equals(v.getStatus()));
+            m.put("cancelled_reason", v.getCancelledReason());
+            m.put("cancelled_by", v.getCancelledBy());
+            m.put("cancelled_by_name", canceller != null ? canceller.getFullName() : null);
+            m.put("cancelled_by_role", canceller != null ? canceller.getRole() : null);
             m.put("delivery", outbox != null ? outbox.getState() : "pending");
             m.put("customer", c != null ? c.getFullName() : null);
             m.put("phone", phone);
@@ -133,6 +147,7 @@ public class VisitService {
         long claimed = all.stream().filter(v -> "claimed".equals(v.getStatus())).count();
         long closed = all.stream().filter(v -> "closed".equals(v.getStatus())).count();
         long noDeal = all.stream().filter(v -> "visited_no_deal".equals(v.getStatus())).count();
+        long cancelledCount = all.stream().filter(v -> "cancelled".equals(v.getStatus())).count();
 
         return Map.of(
                 "role", actor.role(),
@@ -145,7 +160,8 @@ public class VisitService {
                         "pending_claim", pendingClaim,
                         "claimed", claimed,
                         "closed", closed,
-                        "no_deal", noDeal
+                        "no_deal", noDeal,
+                        "cancelled", cancelledCount
                 )
         );
     }
@@ -153,6 +169,12 @@ public class VisitService {
     @Transactional
     public Map<String, Object> createVisit(HatiPrincipal actor, UUID roomId, String customerName,
                                            String customerPhone, OffsetDateTime scheduledAt, String note) {
+        return createVisit(actor, roomId, customerName, customerPhone, scheduledAt, note, null);
+    }
+
+    @Transactional
+    public Map<String, Object> createVisit(HatiPrincipal actor, UUID roomId, String customerName,
+                                           String customerPhone, OffsetDateTime scheduledAt, String note, Boolean claimSelf) {
         RoomEntity room = roomRepo.findById(roomId).filter(r -> r.getDeletedAt() == null)
                 .orElseThrow(() -> ApiException.badRequest("invalid_room", "Phòng không tồn tại."));
         if (!"approved".equals(room.getApprovalStatus()) || !"available".equals(room.getStatus())) {
@@ -185,42 +207,66 @@ public class VisitService {
             v.setCtvId(actor.userId());
             v.setSalerId(null);
             v.setStatus("pending_claim");
-        } else {
+        } else if (actor.isSaler() && !Boolean.FALSE.equals(claimSelf)) {
             v.setVisitSource("saler_direct");
             v.setCtvId(null);
             v.setSalerId(actor.userId());
             v.setClaimedAt(OffsetDateTime.now());
             v.setStatus("claimed");
+        } else {
+            // Admin-created leads (and Saler leads posted to the open queue) stay pending until a Saler claims
+            v.setVisitSource("saler_direct");
+            v.setCtvId(null);
+            v.setSalerId(null);
+            v.setStatus("pending_claim");
         }
         v = visitRepo.save(v);
 
         BuildingEntity building = buildingRepo.findById(room.getBuildingId()).orElse(null);
-        String roomLabel = (room.getRoomCode() != null ? room.getRoomCode() + " - " : "") + room.getRoomName();
-        String areaText = building != null
-                ? String.join(", ", Stream.of(building.getStreet(), building.getWard(), building.getDistrict())
-                        .filter(s -> s != null && !s.isBlank()).toList())
-                : "";
-        String timeText = VN_FMT.format(v.getScheduledAt());
-        String actorRoleLabel = actor.isCtv() ? "CTV" : (actor.isAdmin() ? "Admin" : "Saler");
-        String statusText = actor.isCtv() ? "Chờ Saler nhận dẫn" : "Saler đã tiếp nhận dẫn";
+        dispatchVisitNotificationAndTicket(
+                v,
+                room,
+                building,
+                customer,
+                actor.userId(),
+                actor.isCtv() ? "CTV" : (actor.isAdmin() ? "Admin" : "Saler"),
+                actor.fullName(),
+                actor.userCode(),
+                "visit_ticket_" + v.getId(),
+                "Ticket báo dẫn mới: " + v.getVisitCode(),
+                "pending_claim".equals(v.getStatus())
+        );
 
+        return Map.of("id", v.getId(), "visit_code", v.getVisitCode(), "status", v.getStatus());
+    }
+
+    private void dispatchVisitNotificationAndTicket(VisitEntity v, RoomEntity room, BuildingEntity building,
+                                                    CustomerEntity customer, UUID creatorId, String actorRoleLabel,
+                                                    String actorName, String actorCode, String eventKeyPrefix,
+                                                    String title, boolean isPending) {
+        String roomLabel = (room.getRoomCode() != null ? room.getRoomCode() + " - " : "") + room.getRoomName();
+        String publicAddress = formatPublicAddress(building);
+        String timeText = VN_FMT.format(v.getScheduledAt());
+        String statusText = isPending ? "Còn trống · Chờ Saler nhận dẫn" : "Saler đã tiếp nhận dẫn";
+
+        // Public address only in the broadcast notification (real address & sensitive phone unlock on accept)
         String staffBody = roomLabel
-                + (!areaText.isEmpty() ? " (" + areaText + ")" : "")
+                + (!publicAddress.isEmpty() ? " · Địa chỉ public: " + publicAddress : "")
                 + " · Giờ xem: " + timeText
-                + " · Khách: " + customer.getFullName() + " (" + customer.getPhone() + ")"
-                + " · " + actorRoleLabel + ": " + actor.fullName()
-                + " · " + statusText
+                + " · Khách: " + customer.getFullName()
+                + " · " + actorRoleLabel + ": " + actorName
+                + " · Trạng thái: " + statusText
                 + (v.getCustomerNote() != null ? " · Ghi chú: " + v.getCustomerNote() : "");
         String ctvBody = roomLabel
-                + (!areaText.isEmpty() ? " (" + areaText + ")" : "")
+                + (!publicAddress.isEmpty() ? " · Địa chỉ public: " + publicAddress : "")
                 + " · Giờ xem: " + timeText
-                + " · " + actorRoleLabel + ": " + actor.fullName()
+                + " · " + actorRoleLabel + ": " + actorName
                 + " · " + statusText;
 
         realtimeNotif.notifyAllActiveRoles(
-                "visit_ticket_" + v.getId(),
-                actor.userId(),
-                "Ticket báo dẫn mới: " + v.getVisitCode(),
+                eventKeyPrefix,
+                creatorId,
+                title,
                 staffBody,
                 ctvBody,
                 "/visits?ticket=" + v.getId(),
@@ -230,16 +276,16 @@ public class VisitService {
         Map<String, String> ticketVars = new LinkedHashMap<>();
         ticketVars.put("visit_code", v.getVisitCode());
         ticketVars.put("room", roomLabel);
-        ticketVars.put("area", areaText);
+        ticketVars.put("area", publicAddress);
         ticketVars.put("scheduled_at", timeText);
         ticketVars.put("customer_name", customer.getFullName());
-        ticketVars.put("customer_phone", customer.getPhone());
+        ticketVars.put("customer_phone", isPending ? maskPhone(customer.getPhone()) : customer.getPhone());
         ticketVars.put("actor_role", actorRoleLabel);
-        ticketVars.put("actor_name", actor.fullName());
-        ticketVars.put("actor_code", actor.userCode());
+        ticketVars.put("actor_name", actorName);
+        ticketVars.put("actor_code", actorCode);
         ticketVars.put("note", v.getCustomerNote() != null ? v.getCustomerNote() : "");
-        ticketVars.put("action_hint", actor.isCtv()
-                ? "👉 Saler bấm 'Nhận dẫn khách' trên thông báo web hoặc thả ❤️ vào tin nhắn này để nhận ticket."
+        ticketVars.put("action_hint", isPending
+                ? "👉 Saler bấm 'Nhận dẫn' trên thông báo web hoặc thả ❤️ vào tin nhắn này để nhận ticket và xem địa chỉ thực tế."
                 : "📌 Trạng thái: " + statusText);
         String notice = templateService.render("visit_ticket", ticketVars);
 
@@ -250,8 +296,6 @@ public class VisitService {
         outbox.setState("pending");
         outboxRepo.save(outbox);
         events.publishEvent(new TelegramEvents.OutboxQueuedEvent(v.getId()));
-
-        return Map.of("id", v.getId(), "visit_code", v.getVisitCode(), "status", v.getStatus());
     }
 
     @Transactional
@@ -307,28 +351,50 @@ public class VisitService {
         visitSync.put("channel", channel);
         realtimeNotif.pushEventToAllConnected("visit_updated", visitSync);
 
-        Map<String, String> updateVars = Map.of(
+        String channelLabel = "telegram".equals(channel) ? "qua ❤️ Telegram" : "qua Website";
+        String claimedLine = templateService.render("visit_claimed_append", Map.of(
                 "visit_code", v.getVisitCode(),
                 "saler_name", fullName,
                 "saler_code", userCode,
-                "channel_label", "telegram".equals(channel) ? "qua ❤️ Telegram" : "trên web"
-        );
-        TelegramOutboxEntity outbox = new TelegramOutboxEntity();
-        outbox.setKind("visit_update");
-        outbox.setVisitId(v.getId());
-        outbox.setNotice(templateService.render("visit_update", updateVars));
-        outbox.setState("pending");
-        outboxRepo.save(outbox);
-        events.publishEvent(new TelegramEvents.OutboxQueuedEvent(v.getId()));
-        events.publishEvent(new TelegramEvents.VisitClaimedEvent(v.getId(), v.getVisitCode(), fullName, userCode));
+                "channel_label", channelLabel
+        ));
+        Optional<TelegramOutboxEntity> ticketOpt = outboxRepo.findTopByVisitIdAndKindOrderByIdDesc(v.getId(), "visit_ticket");
+        if (ticketOpt.isEmpty() || "failed".equals(ticketOpt.get().getState())) {
+            Map<String, String> updateVars = Map.of(
+                    "visit_code", v.getVisitCode(),
+                    "saler_name", fullName,
+                    "saler_code", userCode,
+                    "channel_label", channelLabel
+            );
+            TelegramOutboxEntity outbox = new TelegramOutboxEntity();
+            outbox.setKind("visit_update");
+            outbox.setVisitId(v.getId());
+            outbox.setNotice(templateService.render("visit_update", updateVars));
+            outbox.setState("pending");
+            outboxRepo.save(outbox);
+            events.publishEvent(new TelegramEvents.OutboxQueuedEvent(v.getId()));
+        } else if ("pending".equals(ticketOpt.get().getState())) {
+            TelegramOutboxEntity pendingTicket = ticketOpt.get();
+            pendingTicket.setNotice(TelegramOutboxWorker.mergeClaimedNotice(pendingTicket.getNotice(), claimedLine));
+            outboxRepo.save(pendingTicket);
+            events.publishEvent(new TelegramEvents.OutboxQueuedEvent(v.getId()));
+        } else {
+            events.publishEvent(new TelegramEvents.VisitClaimedEvent(v.getId(), v.getVisitCode(), fullName, userCode, channel));
+        }
 
-        return Map.of(
-                "ok", true,
-                "status", v.getStatus(),
-                "visit_code", v.getVisitCode(),
-                "saler_id", v.getSalerId(),
-                "saler_name", fullName
-        );
+        RoomEntity room = roomRepo.findById(v.getRoomId()).orElse(null);
+        BuildingEntity building = room != null ? buildingRepo.findById(room.getBuildingId()).orElse(null) : null;
+        CustomerEntity customer = customerRepo.findById(v.getCustomerId()).orElse(null);
+        Map<String, Object> details = buildAcceptedVisitDetails(v, room, building, customer);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("ok", true);
+        result.put("status", v.getStatus());
+        result.put("visit_code", v.getVisitCode());
+        result.put("saler_id", v.getSalerId());
+        result.put("saler_name", fullName);
+        result.put("visit_details", details);
+        return result;
     }
 
     @Transactional
@@ -346,16 +412,42 @@ public class VisitService {
             throw ApiException.badRequest("bad_status", "Lịch đã chốt thành công không thể đổi sang trạng thái này.");
         }
 
-        v.setStatus(outcome);
+        String reason = note != null ? note.trim() : "";
         if ("visited_no_deal".equals(outcome)) {
+            if (reason.isEmpty()) {
+                throw ApiException.badRequest("missing_reason", "Vui lòng nhập lý do khách chưa chốt.");
+            }
+            v.setStatus("visited_no_deal");
             v.setVisitedAt(OffsetDateTime.now());
-            v.setOutcomeNote(note != null ? note.trim() : "Đã dẫn khách nhưng chưa chốt");
+            v.setOutcomeNote(reason);
+            v.setRev(v.getRev() + 1);
+            visitRepo.save(v);
+
+            realtimeNotif.notifyAdmins(
+                    "visit_no_deal_" + v.getId() + "_r" + v.getRev(),
+                    "Khách chưa chốt: " + v.getVisitCode(),
+                    actor.fullName() + " báo chưa chốt lịch " + v.getVisitCode() + " · Lý do: " + reason,
+                    "/visits?ticket=" + v.getId(),
+                    "visit_no_deal"
+            );
         } else {
+            if (reason.isEmpty()) {
+                throw ApiException.badRequest("missing_reason", "Vui lòng nhập lý do hủy lịch dẫn.");
+            }
+            v.setStatus("cancelled");
             v.setCancelledBy(actor.userId());
-            v.setCancelledReason(note != null ? note.trim() : "Đã hủy lịch dẫn");
+            v.setCancelledReason(reason);
+            v.setRev(v.getRev() + 1);
+            visitRepo.save(v);
+
+            realtimeNotif.notifyAdmins(
+                    "visit_cancelled_" + v.getId() + "_r" + v.getRev(),
+                    "Lịch dẫn bị hủy: " + v.getVisitCode(),
+                    actor.fullName() + " đã hủy lịch " + v.getVisitCode() + " · Lý do: " + reason,
+                    "/visits?ticket=" + v.getId(),
+                    "visit_cancelled"
+            );
         }
-        v.setRev(v.getRev() + 1);
-        visitRepo.save(v);
 
         realtimeNotif.pushEventToAllConnected("visit_updated", Map.of(
                 "visit_id", v.getId().toString(),
@@ -364,6 +456,87 @@ public class VisitService {
         ));
 
         return Map.of("ok", true, "status", v.getStatus());
+    }
+
+    @Transactional
+    public Map<String, Object> renewVisit(HatiPrincipal admin, UUID visitId, OffsetDateTime newScheduledAt) {
+        if (!admin.isAdmin()) throw ApiException.forbidden("forbidden", "Chỉ Admin được renew lịch dẫn.");
+        VisitEntity v = visitRepo.findByIdForUpdate(visitId)
+                .orElseThrow(() -> ApiException.notFound("not_found", "Không tìm thấy lịch dẫn."));
+        if (!"cancelled".equals(v.getStatus())) {
+            throw ApiException.badRequest("bad_status", "Chỉ có thể renew lại các lịch dẫn đã hủy.");
+        }
+        RoomEntity room = roomRepo.findById(v.getRoomId()).filter(r -> r.getDeletedAt() == null)
+                .orElseThrow(() -> ApiException.badRequest("invalid_room", "Phòng không còn tồn tại."));
+        if (!"approved".equals(room.getApprovalStatus()) || !"available".equals(room.getStatus())) {
+            throw ApiException.badRequest("room_unavailable", "Phòng hiện không trống hoặc chưa được duyệt.");
+        }
+
+        OffsetDateTime nextSchedule = newScheduledAt != null ? newScheduledAt : v.getScheduledAt();
+        if (visitRepo.existsByRoomIdAndCustomerIdAndScheduledAtAndStatusNotAndIdNot(
+                v.getRoomId(), v.getCustomerId(), nextSchedule, "cancelled", v.getId())) {
+            throw ApiException.conflict("duplicate_visit", "Đã có lịch dẫn đang hoạt động trùng phòng, khách và giờ hẹn này.");
+        }
+
+        v.setScheduledAt(nextSchedule);
+        v.setStatus("pending_claim");
+        v.setSalerId(null);
+        v.setClaimedAt(null);
+        v.setCancelledBy(null);
+        v.setCancelledReason(null);
+        v.setOutcomeNote(null);
+        v.setRev(v.getRev() + 1);
+        v = visitRepo.save(v);
+
+        BuildingEntity building = buildingRepo.findById(room.getBuildingId()).orElse(null);
+        CustomerEntity customer = customerRepo.findById(v.getCustomerId()).orElse(null);
+        if (customer != null) {
+            UserEntity creator = v.getCtvId() != null ? userRepo.findById(v.getCtvId()).orElse(null) : null;
+            String actorRoleLabel = creator != null ? "CTV" : "Admin";
+            String actorName = creator != null ? creator.getFullName() : admin.fullName();
+            String actorCode = creator != null ? creator.getUserCode() : admin.userCode();
+            UUID creatorId = creator != null ? creator.getId() : admin.userId();
+            dispatchVisitNotificationAndTicket(
+                    v,
+                    room,
+                    building,
+                    customer,
+                    creatorId,
+                    actorRoleLabel,
+                    actorName,
+                    actorCode,
+                    "visit_renew_" + v.getId() + "_r" + v.getRev(),
+                    "Làm mới lịch báo dẫn: " + v.getVisitCode(),
+                    true
+            );
+        }
+
+        realtimeNotif.pushEventToAllConnected("visit_updated", Map.of(
+                "visit_id", v.getId().toString(),
+                "visit_code", v.getVisitCode(),
+                "status", v.getStatus()
+        ));
+
+        return Map.of("ok", true, "id", v.getId(), "visit_code", v.getVisitCode(), "status", v.getStatus());
+    }
+
+    @Transactional
+    public Map<String, Object> deleteVisit(HatiPrincipal admin, UUID visitId) {
+        if (!admin.isAdmin()) throw ApiException.forbidden("forbidden", "Chỉ Admin được xóa lịch dẫn.");
+        VisitEntity v = visitRepo.findByIdForUpdate(visitId)
+                .orElseThrow(() -> ApiException.notFound("not_found", "Không tìm thấy lịch dẫn."));
+        if ("closed".equals(v.getStatus()) || depositRepo.findByVisitId(visitId).isPresent()) {
+            throw ApiException.badRequest("has_deposit", "Lịch dẫn đã gắn phiếu đặt cọc, không thể xóa.");
+        }
+        String code = v.getVisitCode();
+        notifRepo.deleteByTicketVisitId(visitId.toString());
+        visitRepo.delete(v);
+        realtimeNotif.pushEventToAllConnected("visit_updated", Map.of(
+                "visit_id", visitId.toString(),
+                "visit_code", code,
+                "status", "deleted"
+        ));
+        return Map.of("ok", true, "deleted", true);
     }
 
     @Transactional
@@ -392,10 +565,48 @@ public class VisitService {
         sync.put("saler_name", saler.getFullName());
         sync.put("saler_code", saler.getUserCode());
         realtimeNotif.pushEventToAllConnected("visit_updated", sync);
-        if (wasPending) {
-            events.publishEvent(new TelegramEvents.VisitClaimedEvent(v.getId(), v.getVisitCode(), saler.getFullName(), saler.getUserCode()));
-        }
+        events.publishEvent(new TelegramEvents.VisitClaimedEvent(v.getId(), v.getVisitCode(), saler.getFullName(), saler.getUserCode(), "web"));
         return Map.of("ok", true, "saler_id", saler.getId(), "status", v.getStatus());
+    }
+
+    public static String formatPublicAddress(BuildingEntity b) {
+        if (b == null) return "";
+        return String.join(", ", Stream.of(b.getStreet(), b.getWard(), b.getDistrict(), b.getCity())
+                .filter(s -> s != null && !s.isBlank()).toList());
+    }
+
+    public static Map<String, Object> buildAcceptedVisitDetails(VisitEntity v, RoomEntity room, BuildingEntity building, CustomerEntity customer) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        if (building != null) {
+            details.put("real_address", building.getRealAddress());
+            details.put("public_address", formatPublicAddress(building));
+            if (!building.isSingleRoom()) {
+                details.put("building_code", building.getCode());
+                details.put("building_name", building.getName());
+            }
+            if (building.getPublicNote() != null && !building.getPublicNote().isBlank()) {
+                details.put("public_note", building.getPublicNote());
+            }
+            if (building.getPrivateNote() != null && !building.getPrivateNote().isBlank()) {
+                details.put("private_note", building.getPrivateNote());
+            }
+        }
+        if (room != null) {
+            details.put("room_code", room.getRoomCode());
+            details.put("room_name", room.getRoomName());
+            if (room.getFloor() != null) details.put("floor", room.getFloor());
+            if (room.getUnitLabel() != null && !room.getUnitLabel().isBlank()) details.put("unit_label", room.getUnitLabel());
+            details.put("price", room.getDiscountPrice() != null ? room.getDiscountPrice() : room.getPrice());
+        }
+        if (customer != null) {
+            details.put("customer_name", customer.getFullName());
+            details.put("customer_phone", customer.getPhone());
+        }
+        if (v.getCustomerNote() != null && !v.getCustomerNote().isBlank()) {
+            details.put("customer_note", v.getCustomerNote());
+        }
+        details.put("scheduled_at", VN_FMT.format(v.getScheduledAt()));
+        return details;
     }
 
     public static String normalizePhone(String raw) {

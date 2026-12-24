@@ -7,6 +7,7 @@ export type Room = {
   room_code?: string | null;
   room_name: string;
   address: string | null;
+  real_address?: string | null;
   district: string | null;
   ward: string | null;
   street: string | null;
@@ -67,6 +68,7 @@ type ApiRoom = {
   district?: string | null;
   ward?: string | null;
   street?: string | null;
+  real_address?: string | null;
   building_id?: string | null;
   building_code?: string | null;
   building_name?: string | null;
@@ -123,6 +125,7 @@ export async function loadInventorySnapshot(alive: () => boolean = () => true): 
       room_code: r.room_code ?? null,
       room_name: r.room_name,
       address: [r.street, r.ward, r.district, r.city].filter(Boolean).join(", ") || r.building_name || null,
+      real_address: r.real_address ?? null,
       district: r.district ?? null,
       ward: r.ward ?? null,
       street: r.street ?? null,

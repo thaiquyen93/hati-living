@@ -39,6 +39,7 @@ public class TelegramOutboxWorker {
     private final TelegramOutboxRepository outboxRepo;
     private final BotChatRepository chatRepo;
     private final TelegramSettingRepository settingRepo;
+    private final TelegramTemplateService templateService;
     private final AppProperties props;
     private final ObjectMapper mapper;
     private final RestClient restClient;
@@ -47,11 +48,12 @@ public class TelegramOutboxWorker {
     private final AtomicBoolean pendingTrigger = new AtomicBoolean(false);
 
     public TelegramOutboxWorker(TelegramOutboxRepository outboxRepo, BotChatRepository chatRepo,
-                                TelegramSettingRepository settingRepo, AppProperties props,
-                                ObjectMapper mapper, PlatformTransactionManager txManager) {
+                                TelegramSettingRepository settingRepo, TelegramTemplateService templateService,
+                                AppProperties props, ObjectMapper mapper, PlatformTransactionManager txManager) {
         this.outboxRepo = outboxRepo;
         this.chatRepo = chatRepo;
         this.settingRepo = settingRepo;
+        this.templateService = templateService;
         this.props = props;
         this.mapper = mapper;
         this.restClient = RestClient.create();
@@ -76,9 +78,34 @@ public class TelegramOutboxWorker {
         Optional<TelegramOutboxEntity> ticketOpt = outboxRepo.findTopByVisitIdAndKindOrderByIdDesc(ev.visitId(), "visit_ticket");
         if (ticketOpt.isEmpty()) return;
         TelegramOutboxEntity ticket = ticketOpt.get();
+        if ("sending".equals(ticket.getState())) {
+            try {
+                Thread.sleep(500L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            ticket = outboxRepo.findById(ticket.getId()).orElse(ticket);
+        }
+
+        String channelLabel = "telegram".equals(ev.channel()) ? "qua ❤️ Telegram" : "qua Website";
+        String appended = templateService.render("visit_claimed_append", Map.of(
+                "visit_code", ev.visitCode() != null ? ev.visitCode() : "",
+                "saler_name", ev.salerName() != null ? ev.salerName() : "",
+                "saler_code", ev.salerCode() != null ? ev.salerCode() : "",
+                "channel_label", channelLabel
+        ));
+        String updatedText = mergeClaimedNotice(ticket.getNotice(), appended);
+
+        if ("pending".equals(ticket.getState())) {
+            final long id = ticket.getId();
+            tx.executeWithoutResult(status -> outboxRepo.findById(id).ifPresent(row -> {
+                row.setNotice(updatedText);
+                outboxRepo.save(row);
+            }));
+            return;
+        }
         if (ticket.getChatId() == null || ticket.getMessageId() == null || ticket.getMessageId().isBlank()) return;
 
-        String updatedText = ticket.getNotice() + "\n\n✅ ĐÃ NHẬN BỞI: " + ev.salerName() + " (" + ev.salerCode() + ")";
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("chat_id", ticket.getChatId());
         body.put("message_id", Long.parseLong(ticket.getMessageId()));
@@ -91,9 +118,28 @@ public class TelegramOutboxWorker {
                     .body(body)
                     .retrieve()
                     .body(String.class);
+            final long id = ticket.getId();
+            tx.executeWithoutResult(status -> outboxRepo.findById(id).ifPresent(row -> {
+                row.setNotice(updatedText);
+                outboxRepo.save(row);
+            }));
         } catch (Exception ex) {
             log.debug("Could not edit claimed Telegram message {}: {}", ticket.getMessageId(), ex.getMessage());
         }
+    }
+
+    public static String mergeClaimedNotice(String baseNotice, String claimedLine) {
+        if (baseNotice == null || baseNotice.isBlank()) return claimedLine;
+        List<String> kept = new ArrayList<>();
+        for (String line : baseNotice.replace("\r\n", "\n").split("\n")) {
+            String t = line.trim();
+            if (t.isEmpty()) continue;
+            if (t.startsWith("👉") || t.startsWith("📌 Trạng thái:") || t.startsWith("✅ ĐÃ NHẬN BỞI:")) {
+                continue;
+            }
+            kept.add(t);
+        }
+        return String.join("\n", kept) + "\n\n" + claimedLine;
     }
 
     public void triggerDrainAsync() {
@@ -250,6 +296,18 @@ public class TelegramOutboxWorker {
                 .map(BotChatEntity::getChatId)
                 .findFirst()
                 .orElse(null);
+    }
+
+    @Transactional
+    public void ensureBotChatExists(String chatId) {
+        if (chatId == null || !chatId.matches("^-[0-9]+$")) return;
+        if (chatRepo.existsById(chatId)) return;
+        BotChatEntity chat = new BotChatEntity();
+        chat.setChatId(chatId);
+        chat.setTitle("Nhóm Telegram " + chatId);
+        chat.setChatType(chatId.startsWith("-100") ? "supergroup" : "group");
+        chat.setBotStatus("member");
+        chatRepo.save(chat);
     }
 
     public String createChatInviteLink(String chatId, String name, long expireEpochSeconds) {

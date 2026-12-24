@@ -1,10 +1,28 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Bell, Check, CheckCheck, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, Bell, Check, CheckCheck, MapPin, Phone, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react';
 import { HatiBackLink } from '@/components/hati-navigation/HatiBackLink';
-import { ApiError, apiFetch, clearAuthCache, type AuthActor } from '@/lib/api-client';
+import { ApiError, apiFetch, type AuthActor } from '@/lib/api-client';
 import './notifications.css';
+
+export type VisitAcceptedDetails = {
+  real_address?: string;
+  public_address?: string;
+  building_code?: string;
+  building_name?: string;
+  floor?: number;
+  unit_label?: string;
+  room_code?: string;
+  room_name?: string;
+  price?: number;
+  customer_name?: string;
+  customer_phone?: string;
+  customer_note?: string;
+  public_note?: string;
+  private_note?: string;
+  scheduled_at?: string;
+};
 
 type Notif = {
   id: string;
@@ -15,25 +33,20 @@ type Notif = {
   read: boolean;
   created_at: string;
   visit_id?: string | null;
-  visit_status?: string | null;
   visit_code?: string | null;
+  visit_status?: string | null;
   visit_claimed_by?: string | null;
+  visit_claimed_by_me?: boolean;
+  visit_public_address?: string | null;
+  visit_cancelled_reason?: string | null;
+  visit_cancelled_by_name?: string | null;
+  visit_details?: VisitAcceptedDetails | null;
 };
 
 type LiveToast = Notif & { _ts: number };
-type VisitUpdatedDetail = { visit_id?: string; status?: string; saler_name?: string };
 
 function emitUnreadSync(unread: number) {
   window.dispatchEvent(new CustomEvent('hati:notif-unread', { detail: { unread } }));
-}
-
-function visitStatusText(status?: string | null, claimedBy?: string | null) {
-  if (status === 'pending_claim') return { label: 'Chờ Saler nhận dẫn', cls: 'lvn-status-pending' };
-  if (status === 'claimed') return { label: claimedBy ? `Đã nhận · ${claimedBy}` : 'Saler đã nhận dẫn', cls: 'lvn-status-claimed' };
-  if (status === 'closed') return { label: 'Chốt thành công', cls: 'lvn-status-claimed' };
-  if (status === 'visited_no_deal') return { label: 'Đã dẫn · chưa chốt', cls: 'lvn-status-other' };
-  if (status === 'cancelled') return { label: 'Đã hủy', cls: 'lvn-status-other' };
-  return null;
 }
 
 export function NotificationFeedPanel({
@@ -49,26 +62,22 @@ export function NotificationFeedPanel({
 }) {
   const [items, setItems] = useState<Notif[]>([]);
   const [unread, setUnread] = useState(0);
+  const [role, setRole] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'unread'>('all');
-  const [actorRole, setActorRole] = useState<string>('');
-  const [claimingId, setClaimingId] = useState<string | null>(null);
-  const [claimNote, setClaimNote] = useState('');
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-    void apiFetch<AuthActor>('/api/v1/auth/me')
-      .then(a => { if (active && a) setActorRole(a.role); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await apiFetch<{ items: Notif[]; unread: number }>('/api/v1/notifications');
+      const [me, res] = await Promise.all([
+        apiFetch<AuthActor>('/api/v1/auth/me').catch(() => null),
+        apiFetch<{ items: Notif[]; unread: number }>('/api/v1/notifications'),
+      ]);
+      if (me?.role) setRole(me.role);
       const nextUnread = res.unread ?? 0;
       setItems(res.items ?? []);
       setUnread(nextUnread);
@@ -83,54 +92,13 @@ export function NotificationFeedPanel({
   useEffect(() => {
     void load();
     const onLive = () => { void load(); };
-    const onVisitUpdated = (ev: Event) => {
-      const d = (ev as CustomEvent<VisitUpdatedDetail>).detail;
-      if (!d?.visit_id) return;
-      setItems(prev => prev.map(x => (
-        x.visit_id === d.visit_id
-          ? { ...x, visit_status: d.status ?? x.visit_status, visit_claimed_by: d.saler_name ?? x.visit_claimed_by }
-          : x
-      )));
-    };
     window.addEventListener('hati:notification', onLive);
-    window.addEventListener('hati:visit-updated', onVisitUpdated);
+    window.addEventListener('hati:visit-updated', onLive);
     return () => {
       window.removeEventListener('hati:notification', onLive);
-      window.removeEventListener('hati:visit-updated', onVisitUpdated);
+      window.removeEventListener('hati:visit-updated', onLive);
     };
   }, [load]);
-
-  async function claimFromNotif(n: Notif) {
-    if (!n.visit_id || claimingId) return;
-    setClaimingId(n.visit_id);
-    setClaimNote('');
-    setError('');
-    try {
-      const res = await apiFetch<{ ok: boolean; status: string; saler_name?: string; visit_code?: string }>(
-        `/api/v1/visits/${encodeURIComponent(n.visit_id)}/claim`,
-        { method: 'POST' }
-      );
-      setItems(prev => prev.map(x => (
-        x.visit_id === n.visit_id
-          ? { ...x, visit_status: res.status || 'claimed', visit_claimed_by: res.saler_name ?? x.visit_claimed_by }
-          : x
-      )));
-      window.dispatchEvent(new CustomEvent('hati:visit-updated', {
-        detail: { visit_id: n.visit_id, status: res.status || 'claimed', saler_name: res.saler_name },
-      }));
-      void markOne(n);
-      setClaimNote(`Đã nhận dẫn ticket ${res.visit_code ?? n.visit_code ?? ''}!`);
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'already_claimed') {
-        setError(e.message);
-        void load();
-      } else {
-        setError(e instanceof Error ? e.message : 'Không nhận được ticket.');
-      }
-    } finally {
-      setClaimingId(null);
-    }
-  }
 
   async function markOne(n: Notif) {
     if (n.read) return;
@@ -154,10 +122,89 @@ export function NotificationFeedPanel({
     } catch { /* ignore */ }
   }
 
+  async function claimTicket(n: Notif) {
+    if (!n.visit_id || busyId) return;
+    setBusyId(n.visit_id);
+    setFeedback('');
+    setError('');
+    try {
+      const res = await apiFetch<{
+        status: string;
+        saler_name?: string;
+        visit_code?: string;
+        visit_details?: VisitAcceptedDetails;
+      }>(`/api/v1/visits/${encodeURIComponent(n.visit_id)}/claim`, { method: 'POST' });
+
+      setItems(prev => prev.map(x => (
+        x.visit_id === n.visit_id
+          ? {
+              ...x,
+              visit_status: res.status || 'claimed',
+              visit_claimed_by: res.saler_name ?? x.visit_claimed_by,
+              visit_claimed_by_me: true,
+              visit_details: res.visit_details ?? x.visit_details,
+            }
+          : x
+      )));
+      window.dispatchEvent(new CustomEvent('hati:visit-updated', {
+        detail: { visit_id: n.visit_id, status: res.status || 'claimed', saler_name: res.saler_name },
+      }));
+      if (!n.read) void markOne(n);
+      setFeedback(`Đã nhận dẫn ticket ${res.visit_code ?? n.visit_code ?? ''}! Địa chỉ thực tế đã được mở khóa.`);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'already_claimed') {
+        setError(e.message);
+        void load();
+      } else {
+        setError(e instanceof Error ? e.message : 'Không nhận được ticket.');
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function renewTicket(n: Notif) {
+    if (!n.visit_id || busyId) return;
+    setBusyId(n.visit_id);
+    setFeedback('');
+    setError('');
+    try {
+      const res = await apiFetch<{ visit_code?: string }>(
+        `/api/v1/visits/${encodeURIComponent(n.visit_id)}/renew`,
+        { method: 'POST' }
+      );
+      setFeedback(`Đã renew lịch ${res.visit_code ?? n.visit_code ?? ''} và phát lại thông báo chờ Saler nhận.`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không renew được lịch dẫn.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deleteTicket(n: Notif) {
+    if (!n.visit_id || busyId) return;
+    if (!window.confirm(`Xóa vĩnh viễn lịch dẫn ${n.visit_code || ''} đã hủy?`)) return;
+    setBusyId(n.visit_id);
+    setFeedback('');
+    setError('');
+    try {
+      await apiFetch(`/api/v1/visits/${encodeURIComponent(n.visit_id)}`, { method: 'DELETE' });
+      setFeedback(`Đã xóa lịch dẫn ${n.visit_code ?? ''}.`);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không xóa được lịch dẫn.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const visible = useMemo(
     () => (tab === 'unread' ? items.filter(x => !x.read) : items),
     [items, tab],
   );
+  const canClaim = role === 'saler' || role === 'admin';
+  const isAdmin = role === 'admin';
 
   return (
     <div className={compact ? 'lvn' : 'lvn lvn-inline-section'}>
@@ -201,7 +248,7 @@ export function NotificationFeedPanel({
         </button>
       </div>
 
-      {claimNote && <p className="lvn-tg-hint" style={{ color: '#15803d', marginBottom: 8 }} role="status">{claimNote}</p>}
+      {feedback && <p style={{ margin: '0 0 10px', fontSize: 13, fontWeight: 700, color: '#15803d' }} role="status">{feedback}</p>}
       {error && <p className="lvn-error" role="alert">{error}</p>}
 
       <div className="lvn-list">
@@ -213,34 +260,107 @@ export function NotificationFeedPanel({
             <strong>{tab === 'unread' ? 'Không còn thông báo chưa đọc' : 'Chưa có thông báo hay ticket nào'}</strong>
           </div>
         ) : visible.map(n => {
-          const badge = visitStatusText(n.visit_status, n.visit_claimed_by);
-          const canClaim = Boolean(
-            n.visit_id
-            && n.visit_status === 'pending_claim'
-            && (actorRole === 'saler' || actorRole === 'admin')
-          );
+          const st = n.visit_status;
+          const isPending = Boolean(n.visit_id && st === 'pending_claim');
+          const isCancelled = Boolean(n.visit_id && st === 'cancelled');
+
           return (
             <article key={n.id} className={`lvn-item ${!n.read ? 'lvn-unread' : ''}`}>
               <div className="lvn-item-body" style={{ padding: 13 }}>
                 <div className="lvn-item-title">
                   <strong>{n.title}</strong>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                    {badge && <span className={`lvn-status-pill ${badge.cls}`}>{badge.label}</span>}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    {n.visit_id && st && (
+                      <span className={`lvn-visit-pill ${
+                        st === 'pending_claim' ? 'lvn-visit-open'
+                          : st === 'cancelled' ? 'lvn-visit-cancel'
+                            : (n.visit_claimed_by_me || st === 'closed') ? 'lvn-visit-mine'
+                              : 'lvn-visit-taken'
+                      }`}>
+                        {st === 'pending_claim' ? 'Còn trống · Chờ nhận'
+                          : st === 'cancelled' ? 'Đã hủy'
+                            : st === 'closed' ? 'Chốt thành công'
+                              : n.visit_claimed_by_me ? 'Bạn đã nhận dẫn'
+                                : (n.visit_claimed_by ? `Đã có người chọn: ${n.visit_claimed_by}` : 'Đã có Saler nhận')}
+                      </span>
+                    )}
                     {!n.read && <span className="lvn-dot" />}
                   </div>
                 </div>
+
                 {n.body && <p>{n.body}</p>}
+
+                {n.visit_details && (
+                  <div className="lvn-visit-details">
+                    {n.visit_details.real_address && (
+                      <div>
+                        <MapPin size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+                        <strong>Địa chỉ thực tế:</strong> {n.visit_details.real_address}
+                        {n.visit_details.building_name ? ` (${n.visit_details.building_name}` + (n.visit_details.floor != null ? ` · Tầng ${n.visit_details.floor}` : '') + (n.visit_details.unit_label ? ` · Phòng ${n.visit_details.unit_label}` : '') + ')' : ''}
+                      </div>
+                    )}
+                    {(n.visit_details.customer_name || n.visit_details.customer_phone) && (
+                      <div>
+                        <Phone size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+                        <strong>Khách:</strong> {n.visit_details.customer_name || '—'}
+                        {n.visit_details.customer_phone && (
+                          <> · <a href={'tel:' + n.visit_details.customer_phone}>{n.visit_details.customer_phone}</a></>
+                        )}
+                      </div>
+                    )}
+                    {n.visit_details.scheduled_at && (
+                      <div><strong>Giờ hẹn:</strong> {n.visit_details.scheduled_at}</div>
+                    )}
+                    {n.visit_details.customer_note && (
+                      <div><strong>Ghi chú khách:</strong> {n.visit_details.customer_note}</div>
+                    )}
+                    {n.visit_details.private_note && (
+                      <div><strong>Lưu ý vào trọ:</strong> {n.visit_details.private_note}</div>
+                    )}
+                  </div>
+                )}
+
+                {isCancelled && (
+                  <div className="lvn-visit-cancel-box">
+                    <strong>Đã hủy</strong>
+                    {n.visit_cancelled_by_name ? ` bởi ${n.visit_cancelled_by_name}` : ''}
+                    {n.visit_cancelled_reason ? ` · Lý do: ${n.visit_cancelled_reason}` : ''}
+                  </div>
+                )}
+
                 <div className="lvn-actions">
-                  {canClaim && (
+                  {isPending && canClaim && (
                     <button
                       type="button"
                       className="lvn-claim-btn"
-                      disabled={claimingId === n.visit_id}
-                      onClick={() => void claimFromNotif(n)}
+                      disabled={busyId === n.visit_id}
+                      onClick={() => void claimTicket(n)}
                     >
-                      <Check size={14} /> {claimingId === n.visit_id ? 'Đang nhận…' : 'Nhận dẫn khách'}
+                      <Check size={14} /> {busyId === n.visit_id ? 'Đang nhận…' : 'Nhận dẫn'}
                     </button>
                   )}
+
+                  {isCancelled && isAdmin && n.visit_id && (
+                    <>
+                      <button
+                        type="button"
+                        className="lvn-renew-btn"
+                        disabled={busyId === n.visit_id}
+                        onClick={() => void renewTicket(n)}
+                      >
+                        <RotateCcw size={13} /> Renew lên thông báo
+                      </button>
+                      <button
+                        type="button"
+                        className="lvn-del-btn"
+                        disabled={busyId === n.visit_id}
+                        onClick={() => void deleteTicket(n)}
+                      >
+                        <Trash2 size={13} /> Xóa
+                      </button>
+                    </>
+                  )}
+
                   {n.href && (
                     <Link
                       href={n.href}
@@ -266,9 +386,7 @@ export function NotificationFeedPanel({
 export function NotificationBell() {
   const [unread, setUnread] = useState(0);
   const [toasts, setToasts] = useState<LiveToast[]>([]);
-  const [actorRole, setActorRole] = useState<string>('');
   const [isAdmin, setIsAdmin] = useState(false);
-  const [toastClaiming, setToastClaiming] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const seenIds = useRef<Set<string>>(new Set());
@@ -286,9 +404,7 @@ export function NotificationBell() {
     let active = true;
     void apiFetch<AuthActor>('/api/v1/auth/me')
       .then(actor => {
-        if (!active || !actor) return;
-        setActorRole(actor.role);
-        if (actor.role === 'admin') setIsAdmin(true);
+        if (active && actor?.role === 'admin') setIsAdmin(true);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -363,26 +479,6 @@ export function NotificationBell() {
           pushToast(payload);
         } catch { /* ignore */ }
       });
-      es.addEventListener('visit_updated', ev => {
-        try {
-          const payload = JSON.parse((ev as MessageEvent).data) as VisitUpdatedDetail;
-          if (payload?.visit_id) {
-            setToasts(prev => prev.map(t => (
-              t.visit_id === payload.visit_id
-                ? { ...t, visit_status: payload.status ?? t.visit_status, visit_claimed_by: payload.saler_name ?? t.visit_claimed_by }
-                : t
-            )));
-            window.dispatchEvent(new CustomEvent('hati:visit-updated', { detail: payload }));
-          }
-        } catch { /* ignore */ }
-      });
-      es.addEventListener('telegram_linked', ev => {
-        try {
-          const payload = JSON.parse((ev as MessageEvent).data) as Record<string, unknown>;
-          clearAuthCache();
-          window.dispatchEvent(new CustomEvent('hati:telegram-linked', { detail: payload }));
-        } catch { /* ignore */ }
-      });
       es.onerror = () => {
         es?.close();
         es = null;
@@ -422,36 +518,6 @@ export function NotificationBell() {
     try {
       await apiFetch(`/api/v1/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
     } catch { /* ignore */ }
-  }
-
-  async function claimFromToast(t: LiveToast) {
-    if (!t.visit_id || toastClaiming) return;
-    setToastClaiming(t.visit_id);
-    try {
-      const res = await apiFetch<{ status: string; saler_name?: string }>(
-        `/api/v1/visits/${encodeURIComponent(t.visit_id)}/claim`,
-        { method: 'POST' }
-      );
-      setToasts(prev => prev.map(x => (
-        x.visit_id === t.visit_id
-          ? { ...x, visit_status: res.status || 'claimed', visit_claimed_by: res.saler_name ?? x.visit_claimed_by }
-          : x
-      )));
-      window.dispatchEvent(new CustomEvent('hati:visit-updated', {
-        detail: { visit_id: t.visit_id, status: res.status || 'claimed', saler_name: res.saler_name },
-      }));
-      void markToastRead(t.id);
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'already_claimed') {
-        setToasts(prev => prev.map(x => (
-          x.visit_id === t.visit_id
-            ? { ...x, visit_status: 'claimed', body: e.message }
-            : x
-        )));
-      }
-    } finally {
-      setToastClaiming(null);
-    }
   }
 
   function handleAdminBellClick() {
@@ -522,28 +588,11 @@ export function NotificationBell() {
                 </button>
               </div>
               {t.body && <p>{t.body}</p>}
-              <div className="lvn-toast-actions">
-                {t.visit_id && t.visit_status === 'pending_claim' && (actorRole === 'saler' || actorRole === 'admin') && (
-                  <button
-                    type="button"
-                    className="lvn-toast-claim"
-                    disabled={toastClaiming === t.visit_id}
-                    onClick={() => void claimFromToast(t)}
-                  >
-                    <Check size={13} /> {toastClaiming === t.visit_id ? 'Đang nhận…' : 'Nhận dẫn khách'}
-                  </button>
-                )}
-                {t.visit_id && t.visit_status === 'claimed' && (
-                  <span style={{ fontSize: 12, color: '#86efac', fontWeight: 700 }}>
-                    ✓ {t.visit_claimed_by ? `Đã nhận · ${t.visit_claimed_by}` : 'Đã nhận dẫn'}
-                  </span>
-                )}
-                {t.href && (
-                  <Link href={t.href} className="lvn-toast-link" onClick={() => void markToastRead(t.id)}>
-                    Xem &amp; xử lý ngay →
-                  </Link>
-                )}
-              </div>
+              {t.href && (
+                <Link href={t.href} className="lvn-toast-link" onClick={() => void markToastRead(t.id)}>
+                  Xem &amp; xử lý ngay →
+                </Link>
+              )}
             </div>
           ))}
         </aside>

@@ -165,9 +165,18 @@ export function NewsBanner() {
         </div>
       )}
       <div
+        role="button"
+        tabIndex={0}
+        aria-label={`Xem chi tiết: ${slide.title}`}
         className={`lnews-slide lnews-showcase ${slide.theme ? `lnews-theme-${slide.theme}` : ''}`}
         style={{ cursor: 'pointer' }}
         onClick={() => openSlidePopup(slide)}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openSlidePopup(slide);
+          }
+        }}
       >
         {slide.imageUrl && (
           <>
@@ -180,17 +189,6 @@ export function NewsBanner() {
           <small>{slide.eyebrow}</small>
           <h3>{slide.title}</h3>
           {slide.body && <p>{slide.body}</p>}
-          <button
-            type="button"
-            className="lnews-cta-primary"
-            style={{ border: 0, cursor: 'pointer' }}
-            onClick={e => {
-              e.stopPropagation();
-              openSlidePopup(slide);
-            }}
-          >
-            {slide.cta} →
-          </button>
         </div>
       </div>
       {slides.length > 1 && (

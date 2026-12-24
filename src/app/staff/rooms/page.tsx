@@ -27,7 +27,7 @@ const menus = [
   ['Trang chủ Staff', '/staff/workspace', Users],
   ['Tất cả công cụ', '/workspace', Users],
   ['CTV của tôi · Lịch dẫn', '/visits', Users],
-  ['Báo cọc & Chữ ký khách', '/finance/deposit', Wallet],
+  ['Báo cọc chốt phòng', '/finance/deposit', Wallet],
   ['Đăng phòng mới', '/rooms/new', Building2],
   ['Thông báo', '/notifications', Bell],
 ] as const;

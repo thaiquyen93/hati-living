@@ -7,5 +7,5 @@ public final class TelegramEvents {
 
     public record OutboxQueuedEvent(UUID visitId) {}
 
-    public record VisitClaimedEvent(UUID visitId, String visitCode, String salerName, String salerCode) {}
+    public record VisitClaimedEvent(UUID visitId, String visitCode, String salerName, String salerCode, String channel) {}
 }

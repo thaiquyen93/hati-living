@@ -103,10 +103,13 @@ public class TelegramInboundService {
         if (chatId == null || !chatId.matches("^-[0-9]+$")) {
             throw ApiException.badRequest("missing_chat_id", "Admin chưa cấu hình nhóm Telegram nhận ticket.");
         }
+        worker.ensureBotChatExists(chatId);
 
         // Revoke any old unused invite links for this user so each click produces a clean single-use link
         for (TelegramInviteLinkEntity old : inviteRepo.findByUserIdAndState(actor.userId(), "pending")) {
-            worker.revokeChatInviteLink(old.getChatId(), old.getInviteLink());
+            if (old.getInviteLink() != null && old.getInviteLink().startsWith("https://")) {
+                worker.revokeChatInviteLink(old.getChatId(), old.getInviteLink());
+            }
             old.setState("revoked");
             inviteRepo.save(old);
         }
@@ -140,7 +143,9 @@ public class TelegramInboundService {
         authCache.evict(user.getId());
 
         for (TelegramInviteLinkEntity old : inviteRepo.findByUserIdAndState(actor.userId(), "pending")) {
-            worker.revokeChatInviteLink(old.getChatId(), old.getInviteLink());
+            if (old.getInviteLink() != null && old.getInviteLink().startsWith("https://")) {
+                worker.revokeChatInviteLink(old.getChatId(), old.getInviteLink());
+            }
             old.setState("revoked");
             inviteRepo.save(old);
         }

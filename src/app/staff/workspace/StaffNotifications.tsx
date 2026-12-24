@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Bell, Check, CheckCheck, RefreshCw } from 'lucide-react';
+import { Bell, Check, CheckCheck, MapPin, Phone, RefreshCw } from 'lucide-react';
 import { ApiError, apiFetch } from '@/lib/api-client';
+import type { VisitAcceptedDetails } from '@/components/livo-notifications/NotificationCenter';
 import { vnTime } from '@/lib/hati-account.mjs';
 import s from './staff-banners.module.css';
 
@@ -17,22 +18,16 @@ type NotifItem = {
   visit_status?: string | null;
   visit_code?: string | null;
   visit_claimed_by?: string | null;
-};
-
-type NewsItem = {
-  id: string;
-  title: string;
-  body: string;
-  kind: 'news' | 'honor';
-  pinned: boolean;
-  is_read?: boolean;
+  visit_claimed_by_me?: boolean;
+  visit_cancelled_reason?: string | null;
+  visit_cancelled_by_name?: string | null;
+  visit_details?: VisitAcceptedDetails | null;
 };
 
 export default function StaffNotifications() {
-  const [tab, setTab] = useState<'all' | 'unread' | 'news'>('all');
+  const [tab, setTab] = useState<'all' | 'unread'>('all');
   const [items, setItems] = useState<NotifItem[]>([]);
   const [unread, setUnread] = useState(0);
-  const [news, setNews] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [claimingId, setClaimingId] = useState<string | null>(null);
@@ -41,13 +36,9 @@ export default function StaffNotifications() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [nRes, pRes] = await Promise.all([
-        apiFetch<{ items: NotifItem[]; unread: number }>('/api/v1/notifications'),
-        apiFetch<{ items: NewsItem[] }>('/api/v1/news?area=home'),
-      ]);
+      const nRes = await apiFetch<{ items: NotifItem[]; unread: number }>('/api/v1/notifications');
       setItems(Array.isArray(nRes?.items) ? nRes.items : []);
       setUnread(typeof nRes?.unread === 'number' ? nRes.unread : 0);
-      setNews(Array.isArray(pRes?.items) ? pRes.items : []);
     } catch {
       // keep silent gracefully
     } finally {
@@ -80,20 +71,26 @@ export default function StaffNotifications() {
     setClaimingId(it.visit_id);
     setClaimFeedback('');
     try {
-      const res = await apiFetch<{ status: string; saler_name?: string; visit_code?: string }>(
+      const res = await apiFetch<{ status: string; saler_name?: string; visit_code?: string; visit_details?: VisitAcceptedDetails }>(
         `/api/v1/visits/${encodeURIComponent(it.visit_id)}/claim`,
         { method: 'POST' }
       );
       setItems(prev => prev.map(x => (
         x.visit_id === it.visit_id
-          ? { ...x, visit_status: res.status || 'claimed', visit_claimed_by: res.saler_name ?? x.visit_claimed_by }
+          ? {
+              ...x,
+              visit_status: res.status || 'claimed',
+              visit_claimed_by: res.saler_name ?? x.visit_claimed_by,
+              visit_claimed_by_me: true,
+              visit_details: res.visit_details ?? x.visit_details,
+            }
           : x
       )));
       window.dispatchEvent(new CustomEvent('hati:visit-updated', {
         detail: { visit_id: it.visit_id, status: res.status || 'claimed', saler_name: res.saler_name },
       }));
       if (!it.read) void markOne(it.id);
-      setClaimFeedback(`Đã nhận dẫn ticket ${res.visit_code ?? it.visit_code ?? ''}!`);
+      setClaimFeedback(`Đã nhận dẫn ticket ${res.visit_code ?? it.visit_code ?? ''}! Địa chỉ thực tế đã được mở khóa.`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'already_claimed') {
         setClaimFeedback(e.message);
@@ -131,7 +128,7 @@ export default function StaffNotifications() {
   const visibleNotifs = tab === 'unread' ? items.filter(it => !it.read) : items;
 
   return (
-    <section className={s.notifSection} aria-label="Thông báo & Bản tin nội bộ">
+    <section className={s.notifSection} aria-label="Thông báo">
       <div className={s.notifHead}>
         <div className={s.notifTitle}>
           <Bell size={22} color="#f28522" />
@@ -140,7 +137,7 @@ export default function StaffNotifications() {
               <h2>Thông báo</h2>
               {unread > 0 && <span className={s.unreadPill}>{unread} chưa đọc</span>}
             </div>
-            <p>Cập nhật lịch dẫn khách, đặt cọc và bản tin nội bộ HATI Living</p>
+            <p>Cập nhật lịch dẫn khách và đặt cọc HATI Living</p>
           </div>
         </div>
         <div className={s.notifActions}>
@@ -160,56 +157,13 @@ export default function StaffNotifications() {
         <button type="button" role="tab" className={s.notifTab} aria-selected={tab === 'unread'} onClick={() => setTab('unread')}>
           Chưa đọc ({unread})
         </button>
-        <button type="button" role="tab" className={s.notifTab} aria-selected={tab === 'news'} onClick={() => setTab('news')}>
-          Bản tin nội bộ ({news.length})
-        </button>
       </div>
       {claimFeedback && <p style={{ margin: '6px 0 10px', fontSize: 13, fontWeight: 700, color: '#0f172a' }} role="status">{claimFeedback}</p>}
 
       {loading ? (
         <div className={s.emptyState}>Đang tải thông báo…</div>
-      ) : tab === 'news' ? (
-        news.length === 0 ? (
-          <div className={s.emptyState}>Chưa có bản tin nội bộ nào.</div>
-        ) : (
-          <div className={s.notifList}>
-            {news.map(post => (
-              <article key={post.id} className={s.notifCard}>
-                <span className={s.notifDot} style={{ background: post.kind === 'honor' ? '#f59e0b' : '#2563eb' }} />
-                <div className={s.notifBody}>
-                  <strong>
-                    <span className={`${s.newsBadge} ${post.kind === 'honor' ? s.honorBadge : ''}`}>
-                      {post.kind === 'honor' ? 'VINH DANH' : 'BẢN TIN'}
-                    </span>
-                    {post.title}
-                  </strong>
-                  <p>{post.body}</p>
-                </div>
-                <div className={s.notifMetaCol}>
-                  <Link href="/news" className={s.notifLink}>Xem thêm →</Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        )
       ) : (
         <div className={s.notifList}>
-          {tab === 'all' && news.filter(p => p.pinned).map(post => (
-            <article key={`pin-${post.id}`} className={`${s.notifCard} ${s.notifCardUnread}`}>
-              <span className={s.notifDot} style={{ background: '#f59e0b' }} />
-              <div className={s.notifBody}>
-                <strong>
-                  <span className={`${s.newsBadge} ${post.kind === 'honor' ? s.honorBadge : ''}`}>GHIM</span>
-                  {post.title}
-                </strong>
-                <p>{post.body}</p>
-              </div>
-              <div className={s.notifMetaCol}>
-                <Link href="/news" className={s.notifLink}>Mở bản tin →</Link>
-              </div>
-            </article>
-          ))}
-
           {visibleNotifs.length === 0 ? (
             <div className={s.emptyState}>
               {tab === 'unread' ? 'Tuyệt vời! Bạn đã đọc hết thông báo.' : 'Hiện chưa có thông báo mới nào.'}
@@ -221,13 +175,59 @@ export default function StaffNotifications() {
                 <strong>{it.title}</strong>
                 {it.body && <p>{it.body}</p>}
                 {it.visit_id && it.visit_status && (
-                  <small style={{ display: 'inline-block', marginRight: 8, fontWeight: 700, color: it.visit_status === 'pending_claim' ? '#c2410c' : '#15803d' }}>
+                  <small style={{
+                    display: 'inline-block',
+                    marginRight: 8,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    fontWeight: 700,
+                    background: it.visit_status === 'pending_claim' ? '#ffedd5'
+                      : it.visit_status === 'cancelled' ? '#fee2e2'
+                        : it.visit_claimed_by_me ? '#dcfce7' : '#dbeafe',
+                    color: it.visit_status === 'pending_claim' ? '#c2410c'
+                      : it.visit_status === 'cancelled' ? '#b91c1c'
+                        : it.visit_claimed_by_me ? '#15803d' : '#1d4ed8',
+                  }}>
                     {it.visit_status === 'pending_claim'
-                      ? 'Chờ Saler nhận dẫn'
-                      : it.visit_status === 'claimed'
-                        ? (it.visit_claimed_by ? `Đã nhận · ${it.visit_claimed_by}` : 'Saler đã nhận dẫn')
-                        : it.visit_status}
+                      ? 'Còn trống · Chờ Saler nhận dẫn'
+                      : it.visit_status === 'cancelled'
+                        ? `Đã hủy${it.visit_cancelled_reason ? ' · ' + it.visit_cancelled_reason : ''}`
+                        : it.visit_claimed_by_me
+                          ? 'Bạn đã nhận dẫn'
+                          : (it.visit_claimed_by ? `Đã có người chọn: ${it.visit_claimed_by}` : 'Đã có Saler nhận')}
                   </small>
+                )}
+                {it.visit_details && (
+                  <div style={{
+                    marginTop: 7,
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    background: '#f0fdf4',
+                    border: '1px solid #bbf7d0',
+                    fontSize: 12.5,
+                    color: '#14532d',
+                    display: 'grid',
+                    gap: 3,
+                  }}>
+                    {it.visit_details.real_address && (
+                      <div>
+                        <MapPin size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+                        <strong>Địa chỉ thực tế:</strong> {it.visit_details.real_address}
+                        {it.visit_details.building_name ? ` (${it.visit_details.building_name}` + (it.visit_details.floor != null ? ` · Tầng ${it.visit_details.floor}` : '') + (it.visit_details.unit_label ? ` · Phòng ${it.visit_details.unit_label}` : '') + ')' : ''}
+                      </div>
+                    )}
+                    {(it.visit_details.customer_name || it.visit_details.customer_phone) && (
+                      <div>
+                        <Phone size={12} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />
+                        <strong>Khách:</strong> {it.visit_details.customer_name || '—'}
+                        {it.visit_details.customer_phone && (
+                          <> · <a href={'tel:' + it.visit_details.customer_phone} style={{ color: '#1d4ed8', fontWeight: 700 }}>{it.visit_details.customer_phone}</a></>
+                        )}
+                      </div>
+                    )}
+                    {it.visit_details.customer_note && <div><strong>Ghi chú:</strong> {it.visit_details.customer_note}</div>}
+                    {it.visit_details.private_note && <div><strong>Lưu ý vào trọ:</strong> {it.visit_details.private_note}</div>}
+                  </div>
                 )}
                 <small>{vnTime(it.created_at)}</small>
               </div>

@@ -859,6 +859,14 @@ class HatiBackendIntegrationTest {
         VisitEntity claimed = visitRepo.findById(visitId).orElseThrow();
         assertThat(claimed.getStatus()).isEqualTo("claimed");
         assertThat(claimed.getSalerId()).isEqualTo(saler1Id);
+        // No duplicate visit_update message queued when original visit_ticket was already sent (edited in-place instead)
+        assertThat(outboxRepo.findByVisitIdIn(List.of(visitId))).hasSize(1);
+        String mergedSample = com.hatiliving.backend.service.TelegramOutboxWorker.mergeClaimedNotice(
+                ticketOutbox.getNotice(),
+                "✅ ĐÃ NHẬN BỞI: Saler Telegram 1 (SL-001) · Xác nhận qua Website"
+        );
+        assertThat(mergedSample).doesNotContain("👉");
+        assertThat(mergedSample).contains("✅ ĐÃ NHẬN BỞI: Saler Telegram 1 (SL-001) · Xác nhận qua Website");
 
         // Web conflict check: Saler 2 clicking claim on web notification fails cleanly with 409 already_claimed
         mvc.perform(post("/api/v1/visits/" + visitId + "/claim").cookie(saler2Cookie))
@@ -902,5 +910,192 @@ class HatiBackendIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void visitPublicBeforeAccept_RealAfterAccept_CancelRequiresReason_And_AdminRenewOrDelete() throws Exception {
+        Cookie adminCookie = loginCookie(adminEmail, "AdminPass#2027");
+        List<CommissionLevelEntity> salerLevels = levelRepo.findByRoleAndActiveTrueOrderBySortOrderAsc("saler");
+        List<CommissionLevelEntity> ctvLevels = levelRepo.findByRoleAndActiveTrueOrderBySortOrderAsc("ctv");
+
+        JsonNode saler1 = mapper.readTree(mvc.perform(post("/api/v1/users").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "role", "saler",
+                                "email", "saler.visit1@hati.local",
+                                "full_name", "Saler Visit One",
+                                "phone", "0905111222",
+                                "level_id", salerLevels.get(0).getId()
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode saler2 = mapper.readTree(mvc.perform(post("/api/v1/users").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "role", "saler",
+                                "email", "saler.visit2@hati.local",
+                                "full_name", "Saler Visit Two",
+                                "phone", "0905222333",
+                                "level_id", salerLevels.get(0).getId()
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode ctv = mapper.readTree(mvc.perform(post("/api/v1/users").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "role", "ctv",
+                                "email", "ctv.visit@hati.local",
+                                "full_name", "CTV Visit",
+                                "phone", "0905333444",
+                                "level_id", ctvLevels.get(0).getId()
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        Cookie saler1Cookie = loginCookie("saler.visit1@hati.local", saler1.get("temp_password").asText());
+        mvc.perform(post("/api/v1/auth/change-password").cookie(saler1Cookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("currentPassword", saler1.get("temp_password").asText(), "newPassword", "SalerVisit1#2027"))))
+                .andExpect(status().isOk());
+
+        Cookie saler2Cookie = loginCookie("saler.visit2@hati.local", saler2.get("temp_password").asText());
+        mvc.perform(post("/api/v1/auth/change-password").cookie(saler2Cookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("currentPassword", saler2.get("temp_password").asText(), "newPassword", "SalerVisit2#2027"))))
+                .andExpect(status().isOk());
+
+        Cookie ctvCookie = loginCookie("ctv.visit@hati.local", ctv.get("temp_password").asText());
+        mvc.perform(post("/api/v1/auth/change-password").cookie(ctvCookie)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("currentPassword", ctv.get("temp_password").asText(), "newPassword", "CtvVisit#2027"))))
+                .andExpect(status().isOk());
+
+        JsonNode room = mapper.readTree(mvc.perform(post("/api/v1/rooms").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "room_name", "Studio Test Bảo Mật Địa Chỉ",
+                                "price", 5000000,
+                                "design", "studio",
+                                "city", "TP.HCM",
+                                "district", "Bình Thạnh",
+                                "ward", "Phường 1",
+                                "street", "Nguyễn Văn Đậu",
+                                "real_address", "93/99 Hẻm Bí Mật Nguyễn Văn Đậu",
+                                "private_note", "Mã cửa 1234#"
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        UUID roomId = UUID.fromString(room.get("id").asText());
+
+        // 1. CTV submits visit -> notification only shows public address (NOT real_address)
+        JsonNode visit = mapper.readTree(mvc.perform(post("/api/v1/visits").cookie(ctvCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "room_id", roomId,
+                                "customer_name", "Chị Lan",
+                                "customer_phone", "0912345678",
+                                "scheduled_at", OffsetDateTime.now().plusHours(4).toString(),
+                                "note", "Xem buổi chiều"
+                        ))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        UUID visitId = UUID.fromString(visit.get("id").asText());
+
+        String s1Before = mvc.perform(get("/api/v1/notifications").cookie(saler1Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(s1Before).contains("Nguyễn Văn Đậu");
+        assertThat(s1Before).doesNotContain("93/99 Hẻm Bí Mật");
+        assertThat(s1Before).doesNotContain("\"visit_details\"");
+
+        // 2. Saler 1 accepts -> claim response and Saler 1's notifications unlock real_address; Saler 2 still sees no visit_details
+        JsonNode claimRes = mapper.readTree(mvc.perform(post("/api/v1/visits/" + visitId + "/claim").cookie(saler1Cookie))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(claimRes.get("visit_details").get("real_address").asText()).isEqualTo("93/99 Hẻm Bí Mật Nguyễn Văn Đậu");
+        assertThat(claimRes.get("visit_details").get("customer_phone").asText()).isEqualTo("0912345678");
+
+        String s1After = mvc.perform(get("/api/v1/notifications").cookie(saler1Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(s1After).contains("93/99 Hẻm Bí Mật Nguyễn Văn Đậu");
+        assertThat(s1After).contains("\"visit_claimed_by_me\":true");
+
+        String s2After = mvc.perform(get("/api/v1/notifications").cookie(saler2Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(s2After).contains("\"visit_claimed_by\":\"Saler Visit One\"");
+        assertThat(s2After).doesNotContain("93/99 Hẻm Bí Mật");
+
+        // 3. Cancelling without reason fails cleanly with missing_reason
+        mvc.perform(patch("/api/v1/visits/" + visitId + "/outcome").cookie(saler1Cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("outcome", "cancelled", "note", "   "))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("missing_reason"));
+
+        // Cancelling with reason succeeds and records reason
+        mvc.perform(patch("/api/v1/visits/" + visitId + "/outcome").cookie(saler1Cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("outcome", "cancelled", "note", "Khách dời sang tuần sau"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("cancelled"));
+
+        // 4. Admin renews cancelled visit -> returns to pending_claim + broadcasts renewed notification
+        mvc.perform(post("/api/v1/visits/" + visitId + "/renew").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("pending_claim"));
+
+        String s2Renewed = mvc.perform(get("/api/v1/notifications").cookie(saler2Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(s2Renewed).contains("Làm mới lịch báo dẫn:");
+
+        // Cancel again so Admin can delete it cleanly
+        mvc.perform(patch("/api/v1/visits/" + visitId + "/outcome").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("outcome", "cancelled", "note", "Xóa lịch test"))))
+                .andExpect(status().isOk());
+
+        mvc.perform(delete("/api/v1/visits/" + visitId).cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value(true));
+        assertThat(visitRepo.findById(visitId)).isEmpty();
+
+        // 5. Admin-created visit also starts as pending_claim (NOT auto-claimed by Admin)
+        JsonNode adminVisit = mapper.readTree(mvc.perform(post("/api/v1/visits").cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "room_id", roomId,
+                                "customer_name", "Anh Tuấn",
+                                "customer_phone", "0988111222",
+                                "scheduled_at", OffsetDateTime.now().plusHours(6).toString()
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("pending_claim"))
+                .andReturn().getResponse().getContentAsString());
+        UUID adminVisitId = UUID.fromString(adminVisit.get("id").asText());
+        assertThat(visitRepo.findById(adminVisitId).orElseThrow().getSalerId()).isNull();
+
+        // 6. Saler claims adminVisit -> visited_no_deal requires reason; deposit with only visit_id + deposit_amount auto-fills rent_price
+        mvc.perform(post("/api/v1/visits/" + adminVisitId + "/claim").cookie(saler1Cookie))
+                .andExpect(status().isOk());
+
+        String visitsList = mvc.perform(get("/api/v1/visits").cookie(saler1Cookie))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(visitsList).contains("\"room_price\":5000000");
+
+        mvc.perform(patch("/api/v1/visits/" + adminVisitId + "/outcome").cookie(saler1Cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("outcome", "visited_no_deal", "note", ""))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("missing_reason"));
+
+        JsonNode depOnlyAmt = mapper.readTree(mvc.perform(post("/api/v1/finance/deposits").cookie(saler1Cookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of(
+                                "visit_id", adminVisitId,
+                                "deposit_amount", 2000000
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("submitted"))
+                .andReturn().getResponse().getContentAsString());
+        UUID depOnlyId = UUID.fromString(depOnlyAmt.get("id").asText());
+
+        mvc.perform(get("/api/v1/finance/deposits/" + depOnlyId).cookie(saler1Cookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rent").value(5000000))
+                .andExpect(jsonPath("$.deposit").value(2000000));
     }
 }

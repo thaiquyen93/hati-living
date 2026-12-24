@@ -27,13 +27,18 @@ public class WorkspaceContentService {
     private final MediaStorageService storage;
     private final AuthPrincipalCache authCache;
     private final VisitRepository visitRepo;
+    private final RoomRepository roomRepo;
+    private final BuildingRepository buildingRepo;
+    private final CustomerRepository customerRepo;
     private final ObjectMapper mapper;
 
     public WorkspaceContentService(NewsPostRepository newsRepo, NewsAckRepository ackRepo,
                                    NotificationRepository notifRepo, DisplaySettingRepository displayRepo,
                                    UserRepository userRepo, StaffBannerRepository bannerRepo,
                                    MediaStorageService storage, AuthPrincipalCache authCache,
-                                   VisitRepository visitRepo, ObjectMapper mapper) {
+                                   VisitRepository visitRepo, RoomRepository roomRepo,
+                                   BuildingRepository buildingRepo, CustomerRepository customerRepo,
+                                   ObjectMapper mapper) {
         this.newsRepo = newsRepo;
         this.ackRepo = ackRepo;
         this.notifRepo = notifRepo;
@@ -43,6 +48,9 @@ public class WorkspaceContentService {
         this.storage = storage;
         this.authCache = authCache;
         this.visitRepo = visitRepo;
+        this.roomRepo = roomRepo;
+        this.buildingRepo = buildingRepo;
+        this.customerRepo = customerRepo;
         this.mapper = mapper;
     }
 
@@ -171,17 +179,42 @@ public class WorkspaceContentService {
             }
         }
         Map<UUID, VisitEntity> visitsById = new HashMap<>();
-        Set<UUID> salerIds = new HashSet<>();
+        Set<UUID> userIdsToLoad = new HashSet<>();
+        Set<UUID> roomIds = new HashSet<>();
+        Set<UUID> customerIds = new HashSet<>();
         if (!visitIds.isEmpty()) {
             for (VisitEntity v : visitRepo.findAllById(visitIds)) {
                 visitsById.put(v.getId(), v);
-                if (v.getSalerId() != null) salerIds.add(v.getSalerId());
+                if (v.getSalerId() != null) userIdsToLoad.add(v.getSalerId());
+                if (v.getCancelledBy() != null) userIdsToLoad.add(v.getCancelledBy());
+                if (v.getRoomId() != null) roomIds.add(v.getRoomId());
+                if (v.getCustomerId() != null) customerIds.add(v.getCustomerId());
             }
         }
-        Map<UUID, String> salerNames = new HashMap<>();
-        if (!salerIds.isEmpty()) {
-            for (UserEntity u : userRepo.findAllById(salerIds)) {
-                salerNames.put(u.getId(), u.getFullName());
+        Map<UUID, String> userNames = new HashMap<>();
+        if (!userIdsToLoad.isEmpty()) {
+            for (UserEntity u : userRepo.findAllById(userIdsToLoad)) {
+                userNames.put(u.getId(), u.getFullName());
+            }
+        }
+        Map<UUID, RoomEntity> roomsById = new HashMap<>();
+        Set<UUID> buildingIds = new HashSet<>();
+        if (!roomIds.isEmpty()) {
+            for (RoomEntity r : roomRepo.findAllById(roomIds)) {
+                roomsById.put(r.getId(), r);
+                if (r.getBuildingId() != null) buildingIds.add(r.getBuildingId());
+            }
+        }
+        Map<UUID, BuildingEntity> buildingsById = new HashMap<>();
+        if (!buildingIds.isEmpty()) {
+            for (BuildingEntity b : buildingRepo.findAllById(buildingIds)) {
+                buildingsById.put(b.getId(), b);
+            }
+        }
+        Map<UUID, CustomerEntity> customersById = new HashMap<>();
+        if (!customerIds.isEmpty()) {
+            for (CustomerEntity c : customerRepo.findAllById(customerIds)) {
+                customersById.put(c.getId(), c);
             }
         }
 
@@ -199,10 +232,28 @@ public class WorkspaceContentService {
                         m.put("visit_id", vid);
                         VisitEntity v = visitsById.get(vid);
                         if (v != null) {
+                            RoomEntity r = roomsById.get(v.getRoomId());
+                            BuildingEntity b = r != null ? buildingsById.get(r.getBuildingId()) : null;
+                            CustomerEntity c = customersById.get(v.getCustomerId());
+                            boolean claimedByMe = actor.userId().equals(v.getSalerId());
+                            boolean canSeeAcceptedDetails = actor.isAdmin()
+                                    || (actor.isSaler() && claimedByMe && !"pending_claim".equals(v.getStatus()) && !"cancelled".equals(v.getStatus()));
+
                             m.put("visit_status", v.getStatus());
                             m.put("visit_code", v.getVisitCode());
+                            m.put("visit_claimed_by_me", claimedByMe);
+                            m.put("visit_public_address", VisitService.formatPublicAddress(b));
                             if (v.getSalerId() != null) {
-                                m.put("visit_claimed_by", salerNames.getOrDefault(v.getSalerId(), "Saler"));
+                                m.put("visit_claimed_by", userNames.getOrDefault(v.getSalerId(), "Saler"));
+                            }
+                            if ("cancelled".equals(v.getStatus())) {
+                                m.put("visit_cancelled_reason", v.getCancelledReason());
+                                if (v.getCancelledBy() != null) {
+                                    m.put("visit_cancelled_by_name", userNames.getOrDefault(v.getCancelledBy(), "Nhân viên"));
+                                }
+                            }
+                            if (canSeeAcceptedDetails) {
+                                m.put("visit_details", VisitService.buildAcceptedVisitDetails(v, r, b, c));
                             }
                         }
                     }

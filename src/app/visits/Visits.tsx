@@ -1,7 +1,7 @@
 'use client';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { Bot, Check, Phone, RefreshCw, Search, X } from 'lucide-react';
+import { Bot, Check, Phone, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { TelegramConnectCard } from '@/components/livo-notifications/TelegramConnectCard';
 import s from './visits.module.css';
@@ -10,17 +10,19 @@ import { checkVisit, visitCode } from '@/lib/hati-visit-form.mjs';
 type Person = { id: string; name: string; code: string; role: string; active: boolean };
 type Visit = {
   id: string; visit_code?: string; rev: number; starts: string; room_id?: string; room: string;
-  real_address?: string;
+  public_address?: string; real_address?: string;
   status?: string; visit_source?: string; ctv_id?: string | null; ctv_name?: string | null; ctv_code?: string | null;
   saler_id?: string | null; saler_name?: string | null; saler_code?: string | null;
-  owner: string; sponsor: string | null; mine: boolean; cancelled: boolean; delivery: string;
+  owner: string; sponsor: string | null; mine: boolean; cancelled: boolean;
+  cancelled_reason?: string | null; cancelled_by?: string | null; cancelled_by_name?: string | null;
+  delivery: string;
   customer: string | null; phone: string | null; note: string | null; outcome_note?: string | null;
   deposit_id?: string | null; deposit_status?: string | null;
 };
 type List = {
   role: string; name: string; code: string; people: Person[]; visits: Visit[];
   total?: number;
-  stats?: { pending_claim?: number; claimed?: number; closed?: number; no_deal?: number } | null;
+  stats?: { pending_claim?: number; claimed?: number; closed?: number; no_deal?: number; cancelled?: number } | null;
 };
 
 const formatVnDate = (date: string) => {
@@ -38,7 +40,7 @@ const deliveryLabel: Record<string, string> = {
 };
 
 const visitStatusLabel: Record<string, string> = {
-  pending_claim: 'Chờ Saler nhận dẫn',
+  pending_claim: 'Còn trống · Chờ nhận',
   claimed: 'Đang nhận dẫn',
   visited_no_deal: 'Đã dẫn · chưa chốt',
   closed: 'Chốt thành công',
@@ -52,6 +54,8 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
   const [info, tell] = useState('');
   const [outcomeId, setOutcomeId] = useState<string | null>(null);
   const [outcomeNote, setOutcomeNote] = useState('');
+  const [cancelId, setCancelId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [filter, setFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const saving = useRef(false);
@@ -80,8 +84,13 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
     };
   }, [refresh]);
 
-  async function save(op: 'create' | 'claim' | 'outcome' | 'cancel' | 'reassign', payload: Record<string, unknown>) {
+  async function save(op: 'create' | 'claim' | 'outcome' | 'cancel' | 'reassign' | 'renew' | 'delete', payload: Record<string, unknown>) {
     if (saving.current) return;
+    if (op === 'cancel' && !String(payload.note || '').trim()) {
+      tell('Vui lòng nhập lý do hủy lịch dẫn.');
+      message.current?.scrollIntoView({ block: 'center' });
+      return;
+    }
     saving.current = true;
     lock(true); tell('');
     try {
@@ -94,6 +103,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
             customer_phone: payload.phone,
             scheduled_at: payload.starts,
             note: payload.note,
+            claim_self: payload.claim_self,
           }),
         });
       } else if (op === 'claim') {
@@ -108,15 +118,21 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
           method: 'POST',
           body: JSON.stringify({ saler_id: payload.saler_id }),
         });
+      } else if (op === 'renew') {
+        await apiFetch(`/api/v1/visits/${encodeURIComponent(String(payload.id))}/renew`, { method: 'POST' });
+      } else if (op === 'delete') {
+        await apiFetch(`/api/v1/visits/${encodeURIComponent(String(payload.id))}`, { method: 'DELETE' });
       }
 
-      add(false); setOutcomeId(null); setOutcomeNote('');
+      add(false); setOutcomeId(null); setOutcomeNote(''); setCancelId(null); setCancelReason('');
       tell(
-        op === 'claim' ? 'Đã xác nhận nhận dẫn ticket! Bạn có thể liên hệ khách và cập nhật kết quả sau khi dẫn.'
+        op === 'claim' ? 'Đã xác nhận nhận dẫn ticket! Bạn có thể xem địa chỉ thực tế và liên hệ khách.'
           : op === 'outcome' ? 'Đã ghi nhận kết quả: Đã dẫn nhưng khách chưa chốt.'
             : op === 'reassign' ? 'Đã điều phối Saler phụ trách.'
-              : op === 'cancel' ? 'Đã hủy lịch dẫn.'
-                : 'Đã tạo lịch báo dẫn! Thông báo ticket sẽ được gửi lên nhóm Telegram để Saler xác nhận.'
+              : op === 'cancel' ? 'Đã hủy lịch dẫn kèm lý do.'
+                : op === 'renew' ? 'Đã renew lịch dẫn và phát lại thông báo chờ Saler nhận.'
+                  : op === 'delete' ? 'Đã xóa lịch dẫn khỏi hệ thống.'
+                    : 'Đã tạo lịch báo dẫn! Thông báo sẽ gửi lên web & nhóm Telegram với địa chỉ public.'
       );
       if (op === 'create' && room) window.history.replaceState(null, '', '/visits');
       await refresh();
@@ -163,6 +179,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
       const hay = [
         v.visit_code || visitCode(v.id),
         v.room,
+        v.public_address,
         v.real_address,
         v.customer,
         v.phone,
@@ -170,6 +187,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
         v.ctv_code,
         v.saler_name,
         v.saler_code,
+        v.cancelled_reason,
       ].filter(Boolean).join(' ').toLowerCase();
       return hay.includes(q);
     });
@@ -202,10 +220,10 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
 
       <section className={s.stats} aria-label="Thống kê lịch dẫn">
         {[
-          ['pending_claim', 'Chờ Saler nhận', data.stats?.pending_claim ?? counts.pending_claim],
+          ['pending_claim', 'Còn trống · Chờ nhận', data.stats?.pending_claim ?? counts.pending_claim],
           ['claimed', 'Đang nhận dẫn', data.stats?.claimed ?? counts.claimed],
           ['closed', 'Chốt thành công', data.stats?.closed ?? counts.closed],
-          ['visited_no_deal', 'Đã dẫn · chưa chốt', data.stats?.no_deal ?? counts.visited_no_deal],
+          ['cancelled', 'Lịch bị hủy', data.stats?.cancelled ?? counts.cancelled],
         ].map(([k, lbl, val]) => (
           <button
             key={String(k)}
@@ -226,18 +244,35 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
             e.preventDefault(); const f = new FormData(e.currentTarget);
             const problem = checkVisit(String(f.get('starts')), String(f.get('customer')), String(f.get('phone')));
             if (problem) { tell(problem); message.current?.scrollIntoView({ block: 'center' }); return; }
-            void save('create', { room, starts: f.get('starts') + ':00+07:00', customer: f.get('customer'), phone: f.get('phone'), note: f.get('note') });
+            void save('create', {
+              room,
+              starts: f.get('starts') + ':00+07:00',
+              customer: f.get('customer'),
+              phone: f.get('phone'),
+              note: f.get('note'),
+              claim_self: saler ? f.get('claim_self') === 'on' : false,
+            });
           }}
         >
           <div>
             <h2>Báo dẫn khách · {label}</h2>
-            <p>{ctv ? 'Sau khi lưu, hệ thống tự động gửi ticket lên nhóm Telegram để Saler xác nhận dẫn khách.' : 'Thông tin lịch dẫn phòng được ghi nhận trên hệ thống.'}</p>
+            <p>
+              {saler
+                ? 'Chọn tự nhận dẫn luôn hoặc bỏ chọn để gửi đơn lên thông báo ở trạng thái Còn trống cho đội ngũ Saler nhận.'
+                : 'Sau khi lưu, đơn báo dẫn sẽ ở trạng thái Còn trống · Chờ Saler nhận và phát thông báo với địa chỉ public.'}
+            </p>
           </div>
           <div className={s.formGrid}>
             <label>Thời gian hẹn (giờ Việt Nam) *<input name="starts" type="datetime-local" required /></label>
             <label>Tên khách hàng *<input name="customer" autoComplete="off" maxLength={120} required /></label>
             <label>Số điện thoại khách *<input name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="0912345678 hoặc +44 7911 123456" maxLength={24} required /></label>
             <label className={s.formFull}>Ghi chú thêm<textarea name="note" rows={2} maxLength={500} /></label>
+            {saler && (
+              <label className={s.formFull} style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                <input type="checkbox" name="claim_self" defaultChecked style={{ width: 17, height: 17 }} />
+                Tôi trực tiếp nhận dẫn lịch này luôn (bỏ chọn nếu muốn đăng trống lên thông báo chung)
+              </label>
+            )}
           </div>
           <div className={s.formActions}>
             <button type="submit" className={s.btnPrimary} disabled={busy}>Lưu lịch dẫn</button>
@@ -253,7 +288,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Tìm mã ticket, tên/mã phòng, tên hoặc SĐT khách, CTV, Saler…"
+            placeholder="Tìm mã ticket, tên/mã phòng, địa chỉ, tên hoặc SĐT khách, CTV, Saler, lý do hủy…"
             aria-label="Tìm kiếm ticket lịch dẫn"
           />
           {query && (
@@ -265,7 +300,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
         <div className={s.tabs} role="tablist" aria-label="Trạng thái lịch dẫn">
           {[
             ['all', 'Tất cả'],
-            ['pending_claim', 'Chờ nhận'],
+            ['pending_claim', 'Còn trống'],
             ['claimed', 'Đang dẫn'],
             ['visited_no_deal', 'Chưa chốt'],
             ['closed', 'Chốt thành công'],
@@ -294,7 +329,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
               <thead>
                 <tr>
                   <th>Ticket &amp; Nguồn</th>
-                  <th>Phòng dẫn</th>
+                  <th>Phòng &amp; Địa chỉ</th>
                   <th>Thời gian hẹn</th>
                   <th>Khách hàng</th>
                   <th>Người đảm nhiệm</th>
@@ -324,7 +359,13 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
 
                       <td>
                         <span className={s.roomTitle}>{v.room}</span>
-                        {v.real_address && <span className={s.subLine}>{v.real_address}</span>}
+                        {v.real_address ? (
+                          <span className={s.subLine} style={{ color: '#15803d', fontWeight: 600 }}>
+                            Thực tế: {v.real_address}
+                          </span>
+                        ) : v.public_address ? (
+                          <span className={s.subLine}>Public: {v.public_address}</span>
+                        ) : null}
                       </td>
 
                       <td style={{ whiteSpace: 'nowrap' }}>
@@ -336,9 +377,13 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
                         <strong>{v.customer || '—'}</strong>
                         {v.phone && (
                           <div>
-                            <a href={'tel:' + v.phone} className={s.phoneLink}>
-                              <Phone size={12} /> {v.phone}
-                            </a>
+                            {v.phone.includes('*') ? (
+                              <span className={s.subLine}>{v.phone} (Nhận đơn để xem)</span>
+                            ) : (
+                              <a href={'tel:' + v.phone} className={s.phoneLink}>
+                                <Phone size={12} /> {v.phone}
+                              </a>
+                            )}
                           </div>
                         )}
                         {v.note && <span className={s.subLine}>Ghi chú: {v.note}</span>}
@@ -351,7 +396,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
                             {v.saler_code && <span className={s.subLine}>{v.saler_code}</span>}
                           </>
                         ) : (
-                          <span className={`${s.badge} ${s.st_pending_claim}`}>Chờ Saler nhận</span>
+                          <span className={`${s.badge} ${s.st_pending_claim}`}>Còn trống</span>
                         )}
 
                         {admin && !['closed', 'cancelled'].includes(st) && (
@@ -375,11 +420,17 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
                       <td>
                         <span className={`${s.badge} ${badgeClass}`}>{visitStatusLabel[st] ?? st}</span>
                         {v.outcome_note && <span className={s.subLine}>{v.outcome_note}</span>}
+                        {st === 'cancelled' && (
+                          <span className={s.subLine} style={{ color: '#991b1b' }}>
+                            {v.cancelled_by_name ? `Hủy bởi ${v.cancelled_by_name} · ` : ''}
+                            {v.cancelled_reason ? `Lý do: ${v.cancelled_reason}` : 'Không có lý do'}
+                          </span>
+                        )}
                       </td>
 
                       <td>
                         <div className={s.actionCol}>
-                          {saler && st === 'pending_claim' && (
+                          {(saler || admin) && st === 'pending_claim' && (
                             <button type="button" className={s.btnPrimary} disabled={busy} onClick={() => void save('claim', { id: v.id })}>
                               <Check size={14} /> Nhận dẫn
                             </button>
@@ -394,7 +445,7 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
                                 type="button"
                                 className={s.btnOutline}
                                 disabled={busy}
-                                onClick={() => { setOutcomeId(v.id); setOutcomeNote(''); }}
+                                onClick={() => { setOutcomeId(v.id); setOutcomeNote(''); setCancelId(null); }}
                               >
                                 Chưa chốt
                               </button>
@@ -407,31 +458,79 @@ export default function Visits({ initial, room, ticket, label }: { initial: List
                             </Link>
                           )}
 
-                          {v.mine && !['closed', 'cancelled'].includes(st) && (
+                          {(admin || v.mine) && !['closed', 'cancelled'].includes(st) && (
                             <button
                               type="button"
                               className={s.btnDanger}
                               disabled={busy || adding}
-                              onClick={() => { if (confirm('Hủy lịch dẫn phòng này?')) void save('cancel', { id: v.id }); }}
+                              onClick={() => { setCancelId(v.id); setCancelReason(''); setOutcomeId(null); }}
                             >
                               Hủy lịch
                             </button>
+                          )}
+
+                          {admin && st === 'cancelled' && (
+                            <>
+                              <button
+                                type="button"
+                                className={s.btnPrimary}
+                                disabled={busy}
+                                onClick={() => void save('renew', { id: v.id })}
+                              >
+                                <RotateCcw size={13} /> Renew thông báo
+                              </button>
+                              <button
+                                type="button"
+                                className={s.btnDanger}
+                                disabled={busy}
+                                onClick={() => { if (confirm(`Xóa vĩnh viễn lịch dẫn ${v.visit_code || ''}?`)) void save('delete', { id: v.id }); }}
+                              >
+                                <Trash2 size={13} /> Xóa
+                              </button>
+                            </>
                           )}
 
                           {outcomeId === v.id && (
                             <div className={s.outcomeBox}>
                               <textarea
                                 rows={2}
-                                placeholder="Lý do khách chưa chốt…"
+                                required
+                                placeholder="Nhập lý do khách chưa chốt (bắt buộc cho Admin quản lý)…"
                                 value={outcomeNote}
                                 onChange={e => setOutcomeNote(e.target.value)}
                                 maxLength={1000}
                               />
                               <div style={{ display: 'flex', gap: 6 }}>
-                                <button type="button" className={s.btnPrimary} disabled={busy} onClick={() => void save('outcome', { id: v.id, note: outcomeNote })}>
-                                  Lưu
+                                <button type="button" className={s.btnPrimary} disabled={busy || !outcomeNote.trim()} onClick={() => void save('outcome', { id: v.id, note: outcomeNote.trim() })}>
+                                  Lưu lý do
                                 </button>
                                 <button type="button" className={s.btnOutline} onClick={() => setOutcomeId(null)}>
+                                  Đóng
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {cancelId === v.id && (
+                            <div className={s.outcomeBox}>
+                              <textarea
+                                rows={2}
+                                required
+                                placeholder="Nhập lý do hủy lịch dẫn (bắt buộc)…"
+                                value={cancelReason}
+                                onChange={e => setCancelReason(e.target.value)}
+                                maxLength={500}
+                              />
+                              <div style={{ display: 'flex', gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className={s.btnDanger}
+                                  disabled={busy || !cancelReason.trim()}
+                                  onClick={() => void save('cancel', { id: v.id, note: cancelReason.trim() })}
+                                >
+                                  Xác nhận hủy
+                                </button>
+                                <button type="button" className={s.btnOutline} onClick={() => setCancelId(null)}>
                                   Đóng
                                 </button>
                               </div>

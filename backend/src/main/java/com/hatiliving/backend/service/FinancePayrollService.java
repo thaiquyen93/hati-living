@@ -38,6 +38,8 @@ public class FinancePayrollService {
     private final PayrollSnapshotRepository snapshotRepo;
     private final TelegramOutboxRepository outboxRepo;
     private final TelegramTemplateService templateService;
+    private final RoomPrivateDetailRepository privateRepo;
+    private final RealtimeNotificationService realtimeNotif;
 
     public FinancePayrollService(DepositRepository depositRepo, VisitRepository visitRepo, RoomRepository roomRepo,
                                  BuildingRepository buildingRepo,
@@ -46,7 +48,8 @@ public class FinancePayrollService {
                                  CommissionPolicyRuleRepository ruleRepo, PayrollPeriodRepository periodRepo,
                                  PayrollAdjustmentRepository adjustmentRepo, PayrollPaymentRepository paymentRepo,
                                  PayrollSnapshotRepository snapshotRepo, TelegramOutboxRepository outboxRepo,
-                                 TelegramTemplateService templateService) {
+                                 TelegramTemplateService templateService, RoomPrivateDetailRepository privateRepo,
+                                 RealtimeNotificationService realtimeNotif) {
         this.depositRepo = depositRepo;
         this.visitRepo = visitRepo;
         this.roomRepo = roomRepo;
@@ -63,6 +66,8 @@ public class FinancePayrollService {
         this.snapshotRepo = snapshotRepo;
         this.outboxRepo = outboxRepo;
         this.templateService = templateService;
+        this.privateRepo = privateRepo;
+        this.realtimeNotif = realtimeNotif;
     }
 
     public Map<String, Object> options(HatiPrincipal actor) {
@@ -474,11 +479,34 @@ public class FinancePayrollService {
         LocalDate dealDate = body.get("deal_date") != null && !String.valueOf(body.get("deal_date")).isBlank()
                 ? LocalDate.parse(String.valueOf(body.get("deal_date")))
                 : LocalDate.now();
-        int leaseMonths = body.get("lease_months") != null ? Integer.parseInt(String.valueOf(body.get("lease_months"))) : 12;
-        long rentPrice = Long.parseLong(String.valueOf(body.get("rent_price")));
-        long depositAmt = Long.parseLong(String.valueOf(body.getOrDefault("deposit_amount", "0")));
-        long gross = Long.parseLong(String.valueOf(body.get("landlord_commission_gross")));
-        long support = Long.parseLong(String.valueOf(body.getOrDefault("customer_support_cost", "0")));
+        int leaseMonths = body.get("lease_months") != null && !String.valueOf(body.get("lease_months")).isBlank()
+                ? Integer.parseInt(String.valueOf(body.get("lease_months")))
+                : 12;
+
+        RoomEntity ticketRoom = roomRepo.findById(visit.getRoomId()).orElse(null);
+        long rentPrice;
+        String rawRent = trimOrNull(body.get("rent_price"));
+        if (rawRent != null) {
+            rentPrice = Long.parseLong(rawRent);
+        } else if (ticketRoom != null) {
+            rentPrice = ticketRoom.getDiscountPrice() != null ? ticketRoom.getDiscountPrice() : ticketRoom.getPrice();
+        } else {
+            throw ApiException.badRequest("invalid", "Không xác định được giá thuê phòng.");
+        }
+
+        String rawDeposit = trimOrNull(body.get("deposit_amount"));
+        long depositAmt = rawDeposit != null ? Long.parseLong(rawDeposit) : 0L;
+
+        long gross;
+        String rawGross = trimOrNull(body.get("landlord_commission_gross"));
+        if (rawGross != null) {
+            gross = Long.parseLong(rawGross);
+        } else {
+            gross = estimateLandlordCommission(visit.getRoomId(), rentPrice);
+        }
+
+        String rawSupport = trimOrNull(body.get("customer_support_cost"));
+        long support = rawSupport != null ? Long.parseLong(rawSupport) : 0L;
         if (rentPrice <= 0 || leaseMonths < 1 || leaseMonths > 120 || depositAmt < 0 || gross < 0 || support < 0) {
             throw ApiException.badRequest("invalid", "Số liệu đặt cọc không hợp lệ.");
         }
@@ -538,7 +566,36 @@ public class FinancePayrollService {
         outbox.setState("pending");
         outboxRepo.save(outbox);
 
+        realtimeNotif.notifyAdmins(
+                "deposit_submitted_" + dep.getId(),
+                "Khai báo đặt cọc mới: " + dep.getDepositCode(),
+                actor.fullName() + " báo cọc " + String.format("%,d đ", dep.getDepositAmount())
+                        + (!depRoomLabel.isBlank() ? " · " + depRoomLabel : "")
+                        + (!depCustomerName.isBlank() ? " · Khách: " + depCustomerName : ""),
+                "/finance/deposit?id=" + dep.getId(),
+                "deposit_submitted"
+        );
+
         return Map.of("id", dep.getId(), "code", dep.getDepositCode(), "visit_id", dep.getVisitId(), "status", dep.getStatus());
+    }
+
+    private long estimateLandlordCommission(UUID roomId, long rentPrice) {
+        if (roomId == null || rentPrice <= 0) return 0L;
+        RoomPrivateDetailEntity priv = privateRepo.findById(roomId).orElse(null);
+        if (priv == null || priv.getCommissionValue() == null || priv.getCommissionType() == null) return 0L;
+        BigDecimal val = priv.getCommissionValue();
+        return switch (priv.getCommissionType()) {
+            case "percentage" -> BigDecimal.valueOf(rentPrice)
+                    .multiply(val)
+                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
+                    .longValue();
+            case "fixed" -> val.setScale(0, RoundingMode.HALF_UP).longValue();
+            case "months" -> BigDecimal.valueOf(rentPrice)
+                    .multiply(val)
+                    .setScale(0, RoundingMode.HALF_UP)
+                    .longValue();
+            default -> 0L;
+        };
     }
 
     @Transactional

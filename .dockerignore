@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+.next
+.next-dev
+out
+.vercel
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+*.log
+backend
+tests
+docs

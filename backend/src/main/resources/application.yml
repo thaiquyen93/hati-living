@@ -66,3 +66,5 @@ app:
     alert-chat-id: ${TELEGRAM_ALERT_CHAT_ID:}
     webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
     worker-poll-ms: ${TELEGRAM_WORKER_POLL_MS:10000}
+    inbound-mode: ${TELEGRAM_INBOUND_MODE:auto}
+    inbound-poll-ms: ${TELEGRAM_INBOUND_POLL_MS:2500}

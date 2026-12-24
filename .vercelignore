@@ -1,10 +1,16 @@
 /ops/
 /tests/
+/backend/
+/docs/
 *.md
 .git
 .vercel
 node_modules
 .next
+.next-dev
 *.tsbuildinfo
+.env
+.env.*
+!.env.example
 /supabase/
 /scripts/local/
